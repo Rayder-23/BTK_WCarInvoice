@@ -25,12 +25,13 @@ Memorable cues:
 3. Merge order in `App.xaml`: Wpf.Ui dictionaries first, then `Themes/JapaneseTheme.xaml`.
 4. **Never** call `SetSystemAccent()` / `ApplicationAccentColorManager.ApplySystemAccent()` — that pulls the Windows accent (often purple) onto Primary buttons. Startup must call `ApplicationAccentColorManager.Apply(Ai-iro, …)` + `IThemeService.SetAccent(Ai-iro)` as in `App.xaml.cs` (`#2B4C7E` / `#1F385E` / `#1D5B9E`).
 5. Chassis Code / Chassis Number inputs use **`ChassisTextBoxStyle`** (Cascadia Mono) inside **`ChassisPlateCardStyle`**.
-6. File / folder path fields use **`PathTextBoxStyle`** / display paths use **`PathTextStyle`** (`PathFont` = Consolas) — **never** Yu Gothic / `ChassisTextBoxStyle` / `BodyFont` / `BannerTextStyle` on paths like `%LocalAppData%\CarInvoice\…`. Status banners that show a saved path must put the path on a **separate** `PathTextStyle` line (see Create Invoice / ECJ), never inside `StatusMessage` / `BannerTextStyle`.
+6. File / folder path fields use **`PathTextBoxStyle`** / display paths use **`PathTextStyle`** (`PathFont` = Consolas) — **never** `ChassisTextBoxStyle` / `BodyFont` / `BannerTextStyle` on paths like `%LocalAppData%\CarInvoice\…`. Status banners that show a saved path must put the path on a **separate** `PathTextStyle` line (see Create Invoice / ECJ), never inside `StatusMessage` / `BannerTextStyle`.
+   - **Tooltips too:** never `ToolTip="{Binding SomePath}"` — use `<ToolTip Style="{StaticResource PathToolTipStyle}">` (or a nested `PathTextStyle` TextBlock) whenever the hover content is a Windows path.
+   - **Do not reintroduce Yu Gothic UI / Meiryo UI** into `DisplayFont` / `BodyFont`. UI chrome uses Segoe; Japanese *data* still renders via Windows font fallback.
 7. Status semantics are fixed:
    - Duplicate chassis / repair history → `DangerTextBrush` on `DangerBackgroundBrush` (+ `BannerTextStyle` / `DangerBannerStyle`)
    - Clean / verified lookup → `SuccessTextBrush` on `SuccessBackgroundBrush` (+ `SuccessBadgeStyle`)
-   - Unmapped JP term / caution / offline Outlook mode → `WarningTextBrush` on `WarningBackgroundBrush` (+ `WarningBannerStyle`)
-   - Classic Outlook connected → Tokiwa success badge (same success brushes)
+   - Unmapped JP term / caution / pasted-email caution → `WarningTextBrush` on `WarningBackgroundBrush` (+ `WarningBannerStyle`)
 8. New windows / dialogs: root `AppBackgroundBrush`.
 9. Cards / panels / DataGrid bodies: `CardSurfaceBrush`. Nav rail uses **`SidebarGradientBrush`** (or equivalent gradient stops). Solid `SidebarBackgroundBrush` remains for flat needs; DataGrid headers use the theme header template (vertical Kachi wash).
 10. Primary CTAs: Wpf.Ui `Appearance="Primary"` (accent locked to Ai-iro) or `PrimaryButtonStyle`. Secondary: `Appearance="Secondary"` or `SecondaryButtonStyle`.
@@ -55,7 +56,10 @@ Memorable cues:
 | Primary CTA | `PrimaryAccentBrush` | `#2B4C7E` | Ai-iro |
 | Primary CTA hover | `PrimaryAccentHoverBrush` | `#1F385E` | — |
 | Text on primary CTA | `OnAccentTextBrush` | `#FFFFFF` | — |
-| Selection / auto-fill tint | `SelectionTintBrush` | `#E8F0F8` | Asagi-iro |
+| Selection / auto-fill tint | `SelectionTintBrush` | `#E8F0F8` | Asagi-iro — surfaces only, never text selection |
+| Text selection highlight | `TextSelectionBrush` | `#992B4C7E` | Ai-iro ~60% — TextBox / PasswordBox / RichTextBox |
+| Ledger row hover | `RowHoverBrush` | `#F2F5F9` | Quiet hover (lighter than selection) |
+| Ledger row selected | `RowSelectedBrush` | `#D9E6F4` | Selected DataGrid row |
 | Chassis focus accent | `ChassisHighlightBrush` | `#1D5B9E` | Ruri-iro |
 | Danger text | `DangerTextBrush` | `#C83E37` | Shu-iro |
 | Danger background | `DangerBackgroundBrush` | `#FDECEC` | — |
@@ -72,11 +76,11 @@ Memorable cues:
 
 | Key | Stack | Use |
 |-----|--------|-----|
-| `DisplayFont` | Yu Gothic UI, Meiryo UI, Segoe UI Variable Display, Segoe UI | Brand, page titles, section titles, eyebrows, DataGrid headers |
-| `BodyFont` | Yu Gothic UI, Meiryo UI, Segoe UI Variable Text, Segoe UI | Body, fields, buttons, default `UserControl`/`Window` |
+| `DisplayFont` | Segoe UI Variable Display, Segoe UI | Brand, page titles, section titles, eyebrows, DataGrid headers |
+| `BodyFont` | Segoe UI Variable Text, Segoe UI | Body, fields, buttons, default `UserControl`/`Window` |
 | `ChassisMonoFont` | Cascadia Mono, Consolas, Courier New | Chassis plates, totals, raw source monospace panes |
-| `PathFont` | Consolas, Cascadia Mono, Courier New | File/folder paths only — never BodyFont/Yu Gothic (`\` renders as ¥) |
-| Path fields | `PathTextBoxStyle` / `PathTextStyle` using `PathFont` | Settings paths, success-banner path, DOCUMENT column |
+| `PathFont` | Consolas, Cascadia Mono, Courier New | File/folder paths only |
+| Path fields | `PathTextBoxStyle` / `PathTextStyle` / `PathToolTipStyle` using `PathFont` | Settings paths, success-banner path, DOCUMENT column, path hover tips |
 
 ### Text styles (always prefer these)
 
@@ -84,6 +88,7 @@ Memorable cues:
 |-------|------|--------|
 | `BrandDisplayStyle` | Nav wordmark “CarInvoice” | ~20 Bold, SidebarText; sit beside logo |
 | `BrandEyebrowStyle` | Nav tagline | `Invoice Desk` |
+| `NavSectionLabelStyle` | Nav rail section label | Muted UPPERCASE on indigo (`CREATE`, `RECORDS`, `SETUP`) |
 | `EyebrowStyle` | Small certificate label | Ruri, SemiBold ~10 — English UPPERCASE |
 | `PageTitleStyle` | Page H1 | Display ~20 SemiBold, Sumi — **compact** |
 | `PageSubtitleStyle` | One-line page support | Nezumi ~12, LineHeight 16 |
@@ -130,7 +135,7 @@ Properties: `Eyebrow`, `Title`, `TrailingContent`.
 | `ChassisPlateCardStyle` | Chassis Code/Number block — Asagi fill, Ruri left border `4,1,1,1` |
 | `CardSurfaceStyle` | White cards / toolbars / detail panes |
 | `FrostChromeStyle` | Translucent wash behind nav buttons / offline chip on dark chrome (**no BlurEffect**) |
-| `SuccessBadgeStyle` | Auto-lookup badge / Classic Outlook connected |
+| `SuccessBadgeStyle` | Auto-lookup badge |
 | `DangerBannerStyle` | Duplicate chassis alert |
 | `WarningBannerStyle` | Glossary / offline email mode callouts |
 | `ChassisTextBoxStyle` | Chassis inputs only |
@@ -140,7 +145,7 @@ Properties: `Eyebrow`, `Title`, `TrailingContent`.
 ### Create Invoice page layout (locked)
 
 1. `PageHeader` (compact)
-2. SOURCE toolbar + Outlook status badge (Tokiwa if Classic running; Yamabuki offline)
+2. SOURCE toolbar (Paste Email Text primary, Import .msg/.eml, Excel, Clear) + drag-and-drop hint
 3. Chassis plate card
 4. **Buyer | Pricing** side-by-side cards (not a left/right source|fields split)
 5. **Vehicle** full-width card
@@ -149,7 +154,8 @@ Properties: `Eyebrow`, `Title`, `TrailingContent`.
 
 ### Shell / navigation
 
-- Left rail: **gradient** Kachi→Ai wash; brand = **logo** (`logo-128.png`) + `BrandDisplayStyle` + `BrandEyebrowStyle` (`Invoice Desk`).
+- Left rail: **gradient** Kachi→Ai wash (`SidebarGradientBrush`); brand = **logo** (`logo-128.png`) + `BrandDisplayStyle` + `BrandEyebrowStyle` (`Invoice Desk`).
+- Nav links grouped by function with `NavSectionLabelStyle` eyebrows (`CREATE`, `RECORDS`, `SETUP`) — English UPPERCASE only.
 - Nav buttons: frosted tint pills (`FrostChromeStyle`) + light `SidebarTextBrush` — no Gaussian blur layers.
 - Title bar: `TitleBarGradientBrush`; **`ButtonsForeground` = `SidebarTextBrush`**, **`ButtonsBackground` = frost strong** so min/max/close stay readable on dark indigo.
 - Content host: `AppBackgroundBrush` with compact padding (~14,8).
@@ -172,10 +178,15 @@ Properties: `Eyebrow`, `Title`, `TrailingContent`.
 
 ### DataGrids
 
-- `CanUserSortColumns="True"` by default; set `CanUserSort="False"` on action/delete columns.
+- Auction-sheet ledger: dense `RowHeight` 34, hairline horizontal rules, `LedgerSurfaceStyle` frame.
+- Use cell ElementStyles: `DataGridMonoCellStyle` (IDs / chassis), `DataGridNumericCellStyle` + `DataGridNumericHeaderStyle` (amounts / year / cc), `DataGridMutedCellStyle` (secondary), `DataGridPathCellStyle` (+ `PathToolTipStyle` for full path).
+- Prefer `FrozenColumnCount` on the identifying column(s).
+- DOCUMENT / path columns show **file name** (`FileName` converter), full path only in path tooltip.
+- `CanUserSortColumns="True"` and `CanUserResizeColumns="True"` by default; `CanUserReorderColumns="False"` (columns stay in place). Header template must keep `PART_LeftHeaderGripper` / `PART_RightHeaderGripper`. Set `CanUserSort="False"` / `CanUserResize="False"` on action/delete columns.
+- Column resize floor: `DataGridColumnGuards.MinWidth` (48) so columns cannot be dragged to zero / unrecoverable width.
 - Set `SortMemberPath` on nested bindings (e.g. `Customer.FullName`).
 - Column header template shows **⇅** when sortable, **▲** / **▼** when sorted — do not remove the sort glyphs.
-- Header background stays Kachi indigo wash from the theme template.
+- Header background stays Kachi indigo wash from the theme template. Hover ≠ selection (`RowHoverBrush` / `RowSelectedBrush`).
 
 ## Scrolling
 
@@ -200,4 +211,4 @@ Never reintroduce `ApplySystemAccent()`.
 2. New color role → add Color + Brush to `JapaneseTheme.xaml` **and** a row in the palette table above before using it.
 3. Prefer `{StaticResource ...}` over leftover Wpf.Ui generic brushes for surfaces/text this theme defines.
 4. Keep motion subtle if added; hierarchy comes from type + ink ticks + rules + indigo gradient, not glow/pills/purple gradients/`BlurEffect`.
-5. Do not reintroduce bilingual JP · EN eyebrows or Yu Gothic path fields.
+5. Do not reintroduce bilingual JP · EN eyebrows, Yu Gothic / Meiryo UI fonts, or BodyFont on path fields.

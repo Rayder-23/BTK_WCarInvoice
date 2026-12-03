@@ -11,70 +11,141 @@
     <StackPanel>
       <ctrl:PageHeader Eyebrow="SETTINGS"
                        Title="Dictionaries &amp; Settings"
-                       Subtitle="Paths, chassis lookups, and the offline Japanese glossary — editable without redeploying."/>
+                       Subtitle="Templates, documents, chassis lookups, and the offline Japanese glossary."/>
 
-      <ctrl:SectionHeader Eyebrow="PATHS" Title="Paths &amp; Preferences"/>
-      <Border Style="{StaticResource CardSurfaceStyle}" Margin="0,0,0,16">
-        <Grid>
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="140"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
-          </Grid.ColumnDefinitions>
-          <Grid.RowDefinitions>
-            <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
-            <RowDefinition/><RowDefinition/>
-          </Grid.RowDefinitions>
+      <ctrl:SectionHeader Eyebrow="WORKSPACE" Title="Templates &amp; Documents"/>
+      <Border Style="{StaticResource CardSurfaceStyle}" Margin="0,0,0,16" Padding="14">
+        <StackPanel>
+          <!-- Invoice template -->
+          <TextBlock Text="Invoice Template" Style="{StaticResource FieldLabelStyle}"/>
+          <DockPanel Margin="0,0,0,14" LastChildFill="False">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Text="{Binding InvoiceTemplateLabel}"
+                         Style="{StaticResource BodyTextStyle}"
+                         VerticalAlignment="Center">
+                <TextBlock.ToolTip>
+                  <ToolTip Style="{StaticResource PathToolTipStyle}" Content="{Binding TemplatePath}"/>
+                </TextBlock.ToolTip>
+              </TextBlock>
+              <Button Style="{StaticResource StatusIconButtonStyle}"
+                      ToolTip="Show custom template in Explorer"
+                      Command="{Binding OpenInvoiceTemplateFolderCommand}"
+                      Visibility="{Binding IsInvoiceTemplateCustom, Converter={StaticResource BoolToVis}}">
+                <ui:SymbolIcon Symbol="FolderOpen24" FontSize="16"
+                               Foreground="{StaticResource ChassisHighlightBrush}"/>
+              </Button>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <ui:Button Content="Custom Template" Command="{Binding ChooseCustomInvoiceTemplateCommand}"
+                         Appearance="Secondary" Margin="8,0,0,0"/>
+              <ui:Button Content="Use Default" Command="{Binding UseDefaultInvoiceTemplateCommand}"
+                         Appearance="Secondary" Margin="8,0,0,0"
+                         Visibility="{Binding IsInvoiceTemplateCustom, Converter={StaticResource BoolToVis}}"/>
+            </StackPanel>
+          </DockPanel>
 
-          <TextBlock Text="Word Template" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
-          <TextBox Grid.Column="1" Text="{Binding TemplatePath, UpdateSourceTrigger=LostFocus}"
-                   Style="{StaticResource PathTextBoxStyle}" Margin="8,4"
-                   ToolTip="{Binding TemplatePath}"/>
-          <ui:Button Grid.Column="2" Content="Browse" Command="{Binding BrowseTemplateCommand}"
-                     Appearance="Secondary" Margin="8,0,0,0" VerticalAlignment="Center"/>
+          <!-- ECJ template -->
+          <TextBlock Text="ECJ Template" Style="{StaticResource FieldLabelStyle}"/>
+          <DockPanel Margin="0,0,0,16" LastChildFill="False">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Text="{Binding EcjTemplateLabel}"
+                         Style="{StaticResource BodyTextStyle}"
+                         VerticalAlignment="Center">
+                <TextBlock.ToolTip>
+                  <ToolTip Style="{StaticResource PathToolTipStyle}" Content="{Binding EcjTemplatePath}"/>
+                </TextBlock.ToolTip>
+              </TextBlock>
+              <Button Style="{StaticResource StatusIconButtonStyle}"
+                      ToolTip="Show custom template in Explorer"
+                      Command="{Binding OpenEcjTemplateFolderCommand}"
+                      Visibility="{Binding IsEcjTemplateCustom, Converter={StaticResource BoolToVis}}">
+                <ui:SymbolIcon Symbol="FolderOpen24" FontSize="16"
+                               Foreground="{StaticResource ChassisHighlightBrush}"/>
+              </Button>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <ui:Button Content="Custom Template" Command="{Binding ChooseCustomEcjTemplateCommand}"
+                         Appearance="Secondary" Margin="8,0,0,0"/>
+              <ui:Button Content="Use Default" Command="{Binding UseDefaultEcjTemplateCommand}"
+                         Appearance="Secondary" Margin="8,0,0,0"
+                         Visibility="{Binding IsEcjTemplateCustom, Converter={StaticResource BoolToVis}}"/>
+            </StackPanel>
+          </DockPanel>
 
-          <TextBlock Grid.Row="1" Text="Output Folder" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
-          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding OutputFolder, UpdateSourceTrigger=LostFocus}"
-                   Style="{StaticResource PathTextBoxStyle}" Margin="8,4"
-                   ToolTip="{Binding OutputFolder}"/>
-          <ui:Button Grid.Row="1" Grid.Column="2" Content="Browse" Command="{Binding BrowseOutputCommand}"
-                     Appearance="Secondary" Margin="8,0,0,0" VerticalAlignment="Center"/>
+          <Border Style="{StaticResource SectionRuleStyle}" Margin="0,0,0,14"/>
 
-          <TextBlock Grid.Row="2" Text="ECJ Template" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
-          <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding EcjTemplatePath, UpdateSourceTrigger=LostFocus}"
-                   Style="{StaticResource PathTextBoxStyle}" Margin="8,4"
-                   ToolTip="{Binding EcjTemplatePath}"/>
-          <ui:Button Grid.Row="2" Grid.Column="2" Content="Browse" Command="{Binding BrowseEcjTemplateCommand}"
-                     Appearance="Secondary" Margin="8,0,0,0" VerticalAlignment="Center"/>
+          <!-- Documents — keep Invoice / ECJ separate (different doc types) -->
+          <TextBlock Text="DOCUMENTS" Style="{StaticResource EyebrowStyle}" Margin="0,0,0,8"/>
+          <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="140"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-          <TextBlock Grid.Row="3" Text="ECJ Output" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
-          <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding EcjOutputFolder, UpdateSourceTrigger=LostFocus}"
-                   Style="{StaticResource PathTextBoxStyle}" Margin="8,4"
-                   ToolTip="{Binding EcjOutputFolder}"/>
-          <ui:Button Grid.Row="3" Grid.Column="2" Content="Browse" Command="{Binding BrowseEcjOutputCommand}"
-                     Appearance="Secondary" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            <TextBlock Text="Invoice Output" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
+            <TextBlock Grid.Column="1" Text="{Binding InvoiceOutputLabel}"
+                       Style="{StaticResource BodyTextStyle}" VerticalAlignment="Center" Margin="8,4">
+              <TextBlock.ToolTip>
+                <ToolTip Style="{StaticResource PathToolTipStyle}" Content="{Binding OutputFolder}"/>
+              </TextBlock.ToolTip>
+            </TextBlock>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Style="{StaticResource StatusIconButtonStyle}" ToolTip="Open invoice output folder"
+                      Command="{Binding OpenInvoiceOutputCommand}" Margin="0">
+                <ui:SymbolIcon Symbol="FolderOpen24" FontSize="16"
+                               Foreground="{StaticResource ChassisHighlightBrush}"/>
+              </Button>
+              <ui:Button Content="Change" Command="{Binding ChangeInvoiceOutputCommand}"
+                         Appearance="Secondary" Margin="8,0,0,0"/>
+            </StackPanel>
 
-          <TextBlock Grid.Row="4" Text="Backup Folder" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
-          <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding BackupFolder, UpdateSourceTrigger=LostFocus}"
-                   Style="{StaticResource PathTextBoxStyle}" Margin="8,4"
-                   ToolTip="{Binding BackupFolder}"/>
-          <ui:Button Grid.Row="4" Grid.Column="2" Content="Browse" Command="{Binding BrowseBackupCommand}"
-                     Appearance="Secondary" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            <TextBlock Grid.Row="1" Text="ECJ Output" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding EcjOutputLabel}"
+                       Style="{StaticResource BodyTextStyle}" VerticalAlignment="Center" Margin="8,4">
+              <TextBlock.ToolTip>
+                <ToolTip Style="{StaticResource PathToolTipStyle}" Content="{Binding EcjOutputFolder}"/>
+              </TextBlock.ToolTip>
+            </TextBlock>
+            <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Style="{StaticResource StatusIconButtonStyle}" ToolTip="Open ECJ output folder"
+                      Command="{Binding OpenEcjOutputCommand}" Margin="0">
+                <ui:SymbolIcon Symbol="FolderOpen24" FontSize="16"
+                               Foreground="{StaticResource ChassisHighlightBrush}"/>
+              </Button>
+              <ui:Button Content="Change" Command="{Binding ChangeEcjOutputCommand}"
+                         Appearance="Secondary" Margin="8,0,0,0"/>
+            </StackPanel>
+          </Grid>
 
-          <TextBlock Grid.Row="5" Text="Database" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
-          <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding DatabasePath}" IsReadOnly="True"
-                   Style="{StaticResource PathTextBoxStyle}" Margin="8,4"
-                   ToolTip="{Binding DatabasePath}"/>
-          <ui:Button Grid.Row="5" Grid.Column="2" Content="Backup Now" Command="{Binding BackupNowCommand}"
-                     Appearance="Secondary" Margin="8,0,0,0" VerticalAlignment="Center"/>
+          <Border Style="{StaticResource SectionRuleStyle}" Margin="0,0,0,14"/>
 
-          <TextBlock Grid.Row="6" Text="Default Currency" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"
+          <!-- Fixed app data -->
+          <TextBlock Text="APP DATA" Style="{StaticResource EyebrowStyle}" Margin="0,0,0,6"/>
+          <TextBlock Text="Database and backups live in the app data folder and cannot be moved."
+                     Style="{StaticResource MutedTextStyle}" Margin="0,0,0,8"/>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+            <ui:Button Content="Open App Data" Icon="{ui:SymbolIcon FolderOpen24}"
+                       Command="{Binding OpenAppDataFolderCommand}" Appearance="Secondary" Margin="0,0,8,0">
+              <ui:Button.ToolTip>
+                <ToolTip Style="{StaticResource PathToolTipStyle}" Content="{Binding AppDataFolder}"/>
+              </ui:Button.ToolTip>
+            </ui:Button>
+            <ui:Button Content="Backup Now" Command="{Binding BackupNowCommand}" Appearance="Secondary"/>
+          </StackPanel>
+
+          <TextBlock Text="Default Currency" Style="{StaticResource FieldLabelStyle}"
                      ToolTip="Used when starting a new invoice. Each invoice can pick a different currency."/>
-          <ComboBox Grid.Row="6" Grid.Column="1"
-                    ItemsSource="{Binding Currencies}"
+          <ComboBox ItemsSource="{Binding Currencies}"
                     Text="{Binding Currency, UpdateSourceTrigger=PropertyChanged}"
                     IsEditable="True"
-                    Width="120" HorizontalAlignment="Left" Margin="8,4"
+                    Width="120" HorizontalAlignment="Left" Margin="0,0,0,4"
                     ToolTip="Default only — Create Invoice lets you change currency per invoice. No FX conversion."/>
-        </Grid>
+        </StackPanel>
       </Border>
       <ui:Button Content="Save Settings" Command="{Binding SaveSettingsCommand}" Appearance="Primary"
                  HorizontalAlignment="Left" Margin="0,0,0,28"/>
@@ -164,43 +235,63 @@
       </Border>
 
       <ctrl:SectionHeader Eyebrow="CHASSIS" Title="Chassis Code Dictionary"/>
-      <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-        <ui:Button Content="Export to Excel (.xlsx)" Command="{Binding ExportChassisExcelCommand}" Appearance="Secondary" Margin="0,0,8,0"/>
-        <ui:Button Content="Import from Excel (.xlsx)" Command="{Binding ImportChassisExcelCommand}" Appearance="Secondary" Margin="0,0,8,0"/>
-        <ui:Button Content="Download Sample Import Template (.xlsx)" Command="{Binding DownloadChassisSampleCommand}" Appearance="Secondary"/>
-      </StackPanel>
-      <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-        <TextBox Width="100" Margin="0,0,6,0" Text="{Binding NewChassisCode, UpdateSourceTrigger=PropertyChanged}"
-                 Style="{StaticResource ChassisTextBoxStyle}" FontSize="13" ToolTip="Code"/>
-        <TextBox Width="100" Margin="0,0,6,0" Text="{Binding NewMake, UpdateSourceTrigger=PropertyChanged}" ToolTip="Make"/>
-        <TextBox Width="140" Margin="0,0,6,0" Text="{Binding NewModel, UpdateSourceTrigger=PropertyChanged}" ToolTip="Model"/>
-        <TextBox Width="80" Margin="0,0,6,0" Text="{Binding NewEngineCc, UpdateSourceTrigger=PropertyChanged}"
-                 beh:NumericInput.Kind="Integer" ToolTip="Cc"/>
-        <TextBox Width="90" Margin="0,0,6,0" Text="{Binding NewFuel, UpdateSourceTrigger=PropertyChanged}" ToolTip="Fuel"/>
-        <ui:Button Content="Add" Command="{Binding AddChassisCommand}" Appearance="Primary"/>
-      </StackPanel>
-      <DataGrid ItemsSource="{Binding ChassisLookups}" IsReadOnly="True"
-                Height="220" Margin="0,0,0,28" CanUserSortColumns="True">
-        <DataGrid.Columns>
-          <DataGridTextColumn Header="CODE" Binding="{Binding ChassisCode}" SortMemberPath="ChassisCode" Width="90"/>
-          <DataGridTextColumn Header="MAKE" Binding="{Binding DefaultMake}" SortMemberPath="DefaultMake" Width="90"/>
-          <DataGridTextColumn Header="MODEL" Binding="{Binding DefaultModel}" SortMemberPath="DefaultModel" Width="120"/>
-          <DataGridTextColumn Header="SERIAL RANGE" Binding="{Binding SerialPrefixOrRange}" SortMemberPath="SerialPrefixOrRange" Width="110"/>
-          <DataGridTextColumn Header="CC" Binding="{Binding DefaultEngineCc}" SortMemberPath="DefaultEngineCc" Width="60"/>
-          <DataGridTextColumn Header="BODY" Binding="{Binding DefaultBodyType}" SortMemberPath="DefaultBodyType" Width="90"/>
-          <DataGridTextColumn Header="FUEL" Binding="{Binding DefaultFuelType}" SortMemberPath="DefaultFuelType" Width="80"/>
-          <DataGridTextColumn Header="NOTES" Binding="{Binding Notes}" SortMemberPath="Notes" Width="*"/>
-          <DataGridTemplateColumn Header="" Width="90" CanUserSort="False">
-            <DataGridTemplateColumn.CellTemplate>
-              <DataTemplate>
-                <ui:Button Content="Delete"
-                           Command="{Binding DataContext.DeleteChassisCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                           CommandParameter="{Binding}" Appearance="Danger"/>
-              </DataTemplate>
-            </DataGridTemplateColumn.CellTemplate>
-          </DataGridTemplateColumn>
-        </DataGrid.Columns>
-      </DataGrid>
+      <Border Style="{StaticResource CardSurfaceStyle}" Padding="12" Margin="0,0,0,10">
+        <StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+            <ui:Button Content="Export Excel" Icon="{ui:SymbolIcon DocumentArrowDown24}" Command="{Binding ExportChassisExcelCommand}" Appearance="Secondary" Margin="0,0,8,0"/>
+            <ui:Button Content="Import Excel" Icon="{ui:SymbolIcon DocumentArrowUp20}" Command="{Binding ImportChassisExcelCommand}" Appearance="Secondary" Margin="0,0,8,0"/>
+            <ui:Button Content="Sample Template" Command="{Binding DownloadChassisSampleCommand}" Appearance="Secondary"/>
+          </StackPanel>
+          <TextBlock Text="ADD ROW" Style="{StaticResource ToolbarCaptionStyle}" Margin="0,0,0,4"/>
+          <StackPanel Orientation="Horizontal">
+            <TextBox Width="100" Margin="0,0,6,0" Text="{Binding NewChassisCode, UpdateSourceTrigger=PropertyChanged}"
+                     Style="{StaticResource ChassisTextBoxStyle}" FontSize="13" ToolTip="Code"/>
+            <TextBox Width="100" Margin="0,0,6,0" Text="{Binding NewMake, UpdateSourceTrigger=PropertyChanged}" ToolTip="Make"/>
+            <TextBox Width="140" Margin="0,0,6,0" Text="{Binding NewModel, UpdateSourceTrigger=PropertyChanged}" ToolTip="Model"/>
+            <TextBox Width="80" Margin="0,0,6,0" Text="{Binding NewEngineCc, UpdateSourceTrigger=PropertyChanged}"
+                     beh:NumericInput.Kind="Integer" ToolTip="Cc"/>
+            <TextBox Width="90" Margin="0,0,6,0" Text="{Binding NewFuel, UpdateSourceTrigger=PropertyChanged}" ToolTip="Fuel"/>
+            <ui:Button Content="Add" Command="{Binding AddChassisCommand}" Appearance="Primary"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <Border Style="{StaticResource LedgerSurfaceStyle}" Margin="0,0,0,28" Height="280">
+        <DataGrid ItemsSource="{Binding ChassisLookups}" IsReadOnly="True"
+                  FrozenColumnCount="1"
+                  CanUserSortColumns="True"
+                  CanUserResizeColumns="True"
+                  CanUserReorderColumns="False">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="CODE" Binding="{Binding ChassisCode}" SortMemberPath="ChassisCode" Width="88"
+                                ElementStyle="{StaticResource DataGridMonoCellStyle}"/>
+            <DataGridTextColumn Header="MAKE" Binding="{Binding DefaultMake}" SortMemberPath="DefaultMake" Width="90"
+                                ElementStyle="{StaticResource DataGridCellTextStyle}"/>
+            <DataGridTextColumn Header="MODEL" Binding="{Binding DefaultModel}" SortMemberPath="DefaultModel" Width="120"
+                                ElementStyle="{StaticResource DataGridCellTextStyle}"/>
+            <DataGridTextColumn Header="SERIAL RANGE" Binding="{Binding SerialPrefixOrRange}" SortMemberPath="SerialPrefixOrRange" Width="110"
+                                ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
+            <DataGridTextColumn Header="CC" Binding="{Binding DefaultEngineCc}" SortMemberPath="DefaultEngineCc" Width="56"
+                                ElementStyle="{StaticResource DataGridNumericCellStyle}"
+                                HeaderStyle="{StaticResource DataGridNumericHeaderStyle}"/>
+            <DataGridTextColumn Header="BODY" Binding="{Binding DefaultBodyType}" SortMemberPath="DefaultBodyType" Width="80"
+                                ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
+            <DataGridTextColumn Header="FUEL" Binding="{Binding DefaultFuelType}" SortMemberPath="DefaultFuelType" Width="72"
+                                ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
+            <DataGridTextColumn Header="NOTES" Binding="{Binding Notes}" SortMemberPath="Notes" Width="*"
+                                ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
+            <DataGridTemplateColumn Header="" Width="72" CanUserSort="False" CanUserResize="False">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <ui:Button Content="Delete" Padding="8,2" FontSize="11"
+                             Command="{Binding DataContext.DeleteChassisCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                             CommandParameter="{Binding}" Appearance="Danger"
+                             VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+      </Border>
 
       <ctrl:SectionHeader Eyebrow="GLOSSARY" Title="Japanese → English"/>
       <Border Style="{StaticResource WarningBannerStyle}" Margin="0,0,0,10">
@@ -208,32 +299,47 @@
                    Style="{StaticResource BannerTextStyle}"
                    Foreground="{StaticResource WarningTextBrush}"/>
       </Border>
-      <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-        <ui:Button Content="Export to Excel (.xlsx)" Command="{Binding ExportGlossaryExcelCommand}" Appearance="Secondary" Margin="0,0,8,0"/>
-        <ui:Button Content="Import from Excel (.xlsx)" Command="{Binding ImportGlossaryExcelCommand}" Appearance="Secondary" Margin="0,0,8,0"/>
-      </StackPanel>
-      <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-        <TextBox Width="140" Margin="0,0,6,0" Text="{Binding NewJapanese, UpdateSourceTrigger=PropertyChanged}" ToolTip="Japanese term"/>
-        <TextBox Width="200" Margin="0,0,6,0" Text="{Binding NewEnglish, UpdateSourceTrigger=PropertyChanged}" ToolTip="English"/>
-        <ComboBox Width="160" Margin="0,0,6,0" ItemsSource="{Binding Categories}" SelectedItem="{Binding NewCategory}"/>
-        <ui:Button Content="Add / Update" Command="{Binding AddGlossaryCommand}" Appearance="Primary"/>
-      </StackPanel>
-      <DataGrid ItemsSource="{Binding Glossary}" IsReadOnly="True" Height="260" CanUserSortColumns="True">
-        <DataGrid.Columns>
-          <DataGridTextColumn Header="JAPANESE" Binding="{Binding JapaneseTerm}" SortMemberPath="JapaneseTerm" Width="160"/>
-          <DataGridTextColumn Header="ENGLISH" Binding="{Binding EnglishTranslation}" SortMemberPath="EnglishTranslation" Width="*"/>
-          <DataGridTextColumn Header="CATEGORY" Binding="{Binding Category}" SortMemberPath="Category" Width="140"/>
-          <DataGridTemplateColumn Header="" Width="90" CanUserSort="False">
-            <DataGridTemplateColumn.CellTemplate>
-              <DataTemplate>
-                <ui:Button Content="Delete"
-                           Command="{Binding DataContext.DeleteGlossaryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                           CommandParameter="{Binding}" Appearance="Danger"/>
-              </DataTemplate>
-            </DataGridTemplateColumn.CellTemplate>
-          </DataGridTemplateColumn>
-        </DataGrid.Columns>
-      </DataGrid>
+      <Border Style="{StaticResource CardSurfaceStyle}" Padding="12" Margin="0,0,0,10">
+        <StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+            <ui:Button Content="Export Excel" Icon="{ui:SymbolIcon DocumentArrowDown24}" Command="{Binding ExportGlossaryExcelCommand}" Appearance="Secondary" Margin="0,0,8,0"/>
+            <ui:Button Content="Import Excel" Icon="{ui:SymbolIcon DocumentArrowUp20}" Command="{Binding ImportGlossaryExcelCommand}" Appearance="Secondary"/>
+          </StackPanel>
+          <TextBlock Text="ADD TERM" Style="{StaticResource ToolbarCaptionStyle}" Margin="0,0,0,4"/>
+          <StackPanel Orientation="Horizontal">
+            <TextBox Width="140" Margin="0,0,6,0" Text="{Binding NewJapanese, UpdateSourceTrigger=PropertyChanged}" ToolTip="Japanese term"/>
+            <TextBox Width="200" Margin="0,0,6,0" Text="{Binding NewEnglish, UpdateSourceTrigger=PropertyChanged}" ToolTip="English"/>
+            <ComboBox Width="160" Margin="0,0,6,0" ItemsSource="{Binding Categories}" SelectedItem="{Binding NewCategory}"/>
+            <ui:Button Content="Add / Update" Command="{Binding AddGlossaryCommand}" Appearance="Primary"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <Border Style="{StaticResource LedgerSurfaceStyle}" Height="300">
+        <DataGrid ItemsSource="{Binding Glossary}" IsReadOnly="True"
+                  FrozenColumnCount="1"
+                  CanUserSortColumns="True"
+                  CanUserResizeColumns="True"
+                  CanUserReorderColumns="False">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="JAPANESE" Binding="{Binding JapaneseTerm}" SortMemberPath="JapaneseTerm" Width="160"
+                                ElementStyle="{StaticResource DataGridCellTextStyle}"/>
+            <DataGridTextColumn Header="ENGLISH" Binding="{Binding EnglishTranslation}" SortMemberPath="EnglishTranslation" Width="*"
+                                ElementStyle="{StaticResource DataGridCellTextStyle}"/>
+            <DataGridTextColumn Header="CATEGORY" Binding="{Binding Category}" SortMemberPath="Category" Width="140"
+                                ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
+            <DataGridTemplateColumn Header="" Width="72" CanUserSort="False" CanUserResize="False">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <ui:Button Content="Delete" Padding="8,2" FontSize="11"
+                             Command="{Binding DataContext.DeleteGlossaryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                             CommandParameter="{Binding}" Appearance="Danger"
+                             VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+      </Border>
 
       <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource StatusMessageStyle}"/>
     </StackPanel>

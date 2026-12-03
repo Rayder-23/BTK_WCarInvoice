@@ -12,42 +12,71 @@
                      Title="Invoices"
                      Subtitle="Reopen generated Word documents or export the filtered ledger to Excel."/>
 
-    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-      <ui:Button DockPanel.Dock="Right" Content="Export Ledger to Excel" Command="{Binding ExportLedgerCommand}"
-                 Appearance="Secondary" Margin="8,0,0,0"/>
-      <ui:Button DockPanel.Dock="Right" Content="Open .docx" Command="{Binding OpenDocumentCommand}"
-                 CommandParameter="{Binding SelectedInvoice}" Margin="8,0,0,0" Appearance="Primary"/>
-      <ui:Button DockPanel.Dock="Right" Content="Search" Command="{Binding SearchCommand}"
-                 Appearance="Secondary" Margin="8,0,0,0"/>
-      <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-               ToolTip="Search invoice #, customer, chassis…"/>
-    </DockPanel>
+    <Border DockPanel.Dock="Top" Style="{StaticResource CardSurfaceStyle}" Padding="10,8" Margin="0,0,0,10">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <ui:Button Content="Search" Icon="{ui:SymbolIcon Search24}" Command="{Binding SearchCommand}"
+                     Appearance="Secondary" Margin="0,0,8,0"/>
+          <ui:Button Content="Open .docx" Icon="{ui:SymbolIcon Document24}" Command="{Binding OpenDocumentCommand}"
+                     CommandParameter="{Binding SelectedInvoice}" Appearance="Primary" Margin="0,0,8,0"/>
+          <ui:Button Content="Export Excel" Icon="{ui:SymbolIcon DocumentArrowDown24}" Command="{Binding ExportLedgerCommand}"
+                     Appearance="Secondary"/>
+        </StackPanel>
+        <StackPanel>
+          <TextBlock Text="SEARCH" Style="{StaticResource ToolbarCaptionStyle}"/>
+          <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                   Margin="0,2,12,0"
+                   ToolTip="Search invoice #, customer, chassis…"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
     <TextBlock DockPanel.Dock="Bottom" Text="{Binding StatusMessage}"
                Style="{StaticResource StatusMessageStyle}"/>
 
-    <DataGrid ItemsSource="{Binding Invoices}" SelectedItem="{Binding SelectedInvoice}"
-              IsReadOnly="True" MouseDoubleClick="OnRowDoubleClick"
-              CanUserSortColumns="True">
-      <DataGrid.Columns>
-        <DataGridTextColumn Header="INVOICE #" Binding="{Binding InvoiceNumber}" SortMemberPath="InvoiceNumber" Width="110"/>
-        <DataGridTextColumn Header="DATE" Binding="{Binding InvoiceDate, StringFormat=\{0:dd-MMM-yy\}}" SortMemberPath="InvoiceDate" Width="100"/>
-        <DataGridTextColumn Header="PORT" Binding="{Binding DestinationPort}" SortMemberPath="DestinationPort" Width="100"/>
-        <DataGridTextColumn Header="COUNTRY" Binding="{Binding DestinationCountry}" SortMemberPath="DestinationCountry" Width="100"/>
-        <DataGridTextColumn Header="CUSTOMER" Binding="{Binding Customer.FullName}" SortMemberPath="Customer.FullName" Width="150"/>
-        <DataGridTextColumn Header="CHASSIS" Binding="{Binding Vehicle.ChassisNumber}" SortMemberPath="Vehicle.ChassisNumber" Width="100"/>
-        <DataGridTextColumn Header="TERM" Binding="{Binding TradeTerm}" SortMemberPath="TradeTerm" Width="70"/>
-        <DataGridTextColumn Header="TOTAL" Binding="{Binding TotalAmount, StringFormat=\{0:N0\}}" SortMemberPath="TotalAmount" Width="90"/>
-        <DataGridTextColumn Header="CCY" Binding="{Binding Currency}" SortMemberPath="Currency" Width="60"/>
-        <DataGridCheckBoxColumn Header="DRAFT" Binding="{Binding IsDraft}" SortMemberPath="IsDraft" Width="60"/>
-        <DataGridTextColumn Header="DOCUMENT" Binding="{Binding GeneratedDocPath}" SortMemberPath="GeneratedDocPath" Width="*">
-          <DataGridTextColumn.ElementStyle>
-            <Style TargetType="TextBlock" BasedOn="{StaticResource PathTextStyle}">
-              <Setter Property="VerticalAlignment" Value="Center"/>
-              <Setter Property="Margin" Value="4,0"/>
-            </Style>
-          </DataGridTextColumn.ElementStyle>
-        </DataGridTextColumn>
-      </DataGrid.Columns>
-    </DataGrid>
+    <Border Style="{StaticResource LedgerSurfaceStyle}">
+      <DataGrid ItemsSource="{Binding Invoices}" SelectedItem="{Binding SelectedInvoice}"
+                IsReadOnly="True" MouseDoubleClick="OnRowDoubleClick"
+                FrozenColumnCount="1"
+                CanUserSortColumns="True"
+                CanUserResizeColumns="True"
+                CanUserReorderColumns="False">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="INVOICE #" Binding="{Binding InvoiceNumber}" SortMemberPath="InvoiceNumber" Width="112"
+                              ElementStyle="{StaticResource DataGridMonoCellStyle}"/>
+          <DataGridTextColumn Header="DATE" Binding="{Binding InvoiceDate, StringFormat=\{0:dd-MMM-yy\}}" SortMemberPath="InvoiceDate" Width="92"
+                              ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
+          <DataGridTextColumn Header="PORT" Binding="{Binding DestinationPort}" SortMemberPath="DestinationPort" Width="96"
+                              ElementStyle="{StaticResource DataGridCellTextStyle}"/>
+          <DataGridTextColumn Header="COUNTRY" Binding="{Binding DestinationCountry}" SortMemberPath="DestinationCountry" Width="88"
+                              ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
+          <DataGridTextColumn Header="CUSTOMER" Binding="{Binding Customer.FullName}" SortMemberPath="Customer.FullName" Width="*"
+                              MinWidth="120" ElementStyle="{StaticResource DataGridCellTextStyle}"/>
+          <DataGridTextColumn Header="CHASSIS" Binding="{Binding Vehicle.ChassisNumber}" SortMemberPath="Vehicle.ChassisNumber" Width="100"
+                              ElementStyle="{StaticResource DataGridMonoCellStyle}"/>
+          <DataGridTextColumn Header="TERM" Binding="{Binding TradeTerm}" SortMemberPath="TradeTerm" Width="64"
+                              ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
+          <DataGridTextColumn Header="TOTAL" Binding="{Binding TotalAmount, StringFormat=\{0:N0\}}" SortMemberPath="TotalAmount" Width="88"
+                              ElementStyle="{StaticResource DataGridNumericCellStyle}"
+                              HeaderStyle="{StaticResource DataGridNumericHeaderStyle}"/>
+          <DataGridTextColumn Header="CCY" Binding="{Binding Currency}" SortMemberPath="Currency" Width="52"
+                              ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
+          <DataGridCheckBoxColumn Header="DRAFT" Binding="{Binding IsDraft}" SortMemberPath="IsDraft" Width="56"/>
+          <DataGridTextColumn Header="DOCUMENT"
+                              Binding="{Binding GeneratedDocPath, Converter={StaticResource FileName}}"
+                              SortMemberPath="GeneratedDocPath" Width="160">
+            <DataGridTextColumn.ElementStyle>
+              <Style TargetType="TextBlock" BasedOn="{StaticResource DataGridPathCellStyle}">
+                <Setter Property="ToolTip">
+                  <Setter.Value>
+                    <ToolTip Style="{StaticResource PathToolTipStyle}" Content="{Binding GeneratedDocPath}"/>
+                  </Setter.Value>
+                </Setter>
+              </Style>
+            </DataGridTextColumn.ElementStyle>
+          </DataGridTextColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+    </Border>
   </DockPanel>
 </UserControl>

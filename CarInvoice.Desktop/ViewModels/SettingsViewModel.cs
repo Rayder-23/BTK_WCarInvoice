@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CarInvoice.Core.Entities;
 using CarInvoice.Core.Interfaces;
+using CarInvoice.Core.Services;
 using CarInvoice.Data;
 using CarInvoice.Desktop.Services;
 using Microsoft.Win32;
@@ -11,6 +13,9 @@ namespace CarInvoice.Desktop.ViewModels;
 
 public partial class SettingsViewModel : ViewModelBase
 {
+    private const string InvoiceTemplateFileName = "DefaultInvoiceTemplate.docx";
+    private const string EcjTemplateFileName = EcjCertificateGeneratorService.TemplateFileName;
+
     private readonly IUnitOfWork _uow;
     private readonly IAppSettingsService _settings;
     private readonly IJapaneseTranslationService _translator;
@@ -25,6 +30,23 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private string _backupFolder = string.Empty;
     [ObservableProperty] private string _databasePath = string.Empty;
     [ObservableProperty] private string _currency = "USD";
+
+    /// <summary>LocalAppData\CarInvoice — database, backups, and copied templates.</summary>
+    public string AppDataFolder { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CarInvoice");
+
+    public bool IsInvoiceTemplateCustom => !IsAppDefaultTemplate(TemplatePath, InvoiceTemplateFileName);
+    public string InvoiceTemplateLabel => IsInvoiceTemplateCustom
+        ? SafeFileName(TemplatePath)
+        : "Default template";
+
+    public bool IsEcjTemplateCustom => !IsAppDefaultTemplate(EcjTemplatePath, EcjTemplateFileName);
+    public string EcjTemplateLabel => IsEcjTemplateCustom
+        ? SafeFileName(EcjTemplatePath)
+        : "Default template";
+
+    public string InvoiceOutputLabel => SafeFolderLabel(OutputFolder, "Invoices");
+    public string EcjOutputLabel => SafeFolderLabel(EcjOutputFolder, "ECJ");
 
     /// <summary>Default currency for new invoices (Create Invoice can override per invoice).</summary>
     public ObservableCollection<string> Currencies { get; } = new(InvoiceCurrencies.Common);
@@ -90,9 +112,11 @@ public partial class SettingsViewModel : ViewModelBase
             OutputFolder = _settings.OutputFolder;
             EcjTemplatePath = _settings.EcjTemplatePath;
             EcjOutputFolder = _settings.EcjOutputFolder;
-            BackupFolder = _settings.BackupFolder;
-            DatabasePath = _settings.DatabasePath;
+            // App data locations are fixed — always use the LocalAppData defaults.
+            BackupFolder = DatabaseInitializer.GetDefaultBackupFolder();
+            DatabasePath = DatabaseInitializer.GetDefaultDatabasePath();
             Currency = AppSettingsService.NormalizeCurrency(_settings.Currency);
+            NotifyWorkspaceLabels();
 
             ChassisLookups.Clear();
             foreach (var c in (await _uow.ChassisLookups.GetAllAsync()).OrderBy(c => c.ChassisCode))
@@ -142,44 +166,115 @@ public partial class SettingsViewModel : ViewModelBase
         IntermediarySwiftCode = b.IntermediarySwiftCode ?? string.Empty;
     }
 
+    partial void OnTemplatePathChanged(string value) => NotifyWorkspaceLabels();
+    partial void OnEcjTemplatePathChanged(string value) => NotifyWorkspaceLabels();
+    partial void OnOutputFolderChanged(string value) => NotifyWorkspaceLabels();
+    partial void OnEcjOutputFolderChanged(string value) => NotifyWorkspaceLabels();
+
+    private void NotifyWorkspaceLabels()
+    {
+        OnPropertyChanged(nameof(IsInvoiceTemplateCustom));
+        OnPropertyChanged(nameof(InvoiceTemplateLabel));
+        OnPropertyChanged(nameof(IsEcjTemplateCustom));
+        OnPropertyChanged(nameof(EcjTemplateLabel));
+        OnPropertyChanged(nameof(InvoiceOutputLabel));
+        OnPropertyChanged(nameof(EcjOutputLabel));
+    }
+
     [RelayCommand]
     private async Task SaveSettingsAsync()
     {
         NormalizePathFields();
         await PersistPathsAsync();
-        _word.EnsureDefaultTemplate(System.IO.Path.GetDirectoryName(TemplatePath) ?? "Templates");
-        _ecjWord.EnsureDefaultTemplate(System.IO.Path.GetDirectoryName(EcjTemplatePath) ?? "Templates");
+        EnsureAppTemplates();
         StatusMessage = "Settings saved.";
     }
 
     [RelayCommand]
-    private async Task BrowseEcjTemplateAsync()
+    private async Task ChooseCustomInvoiceTemplateAsync()
     {
-        var dlg = new OpenFileDialog
-        {
-            Title = "Select ECJ Word template",
-            Filter = "Word (*.docx)|*.docx",
-            CheckFileExists = true
-        };
+        var path = PickDocx("Select invoice template", TemplatePath);
+        if (path is null) return;
 
-        var currentDir = SafeDirectoryName(EcjTemplatePath);
-        if (currentDir is not null)
-            dlg.InitialDirectory = currentDir;
-
-        if (dlg.ShowDialog() != true)
-            return;
-
-        EcjTemplatePath = Path.GetFullPath(dlg.FileName);
+        TemplatePath = path;
         await PersistPathsAsync();
-        StatusMessage = "ECJ template path updated.";
+        StatusMessage = $"Invoice template set to {InvoiceTemplateLabel}.";
     }
 
     [RelayCommand]
-    private async Task BrowseEcjOutputAsync()
+    private async Task UseDefaultInvoiceTemplateAsync()
+    {
+        TemplatePath = EnsureAppTemplates().Invoice;
+        await PersistPathsAsync();
+        StatusMessage = "Invoice template reset to the app default.";
+    }
+
+    [RelayCommand]
+    private void OpenInvoiceTemplateFolder()
+    {
+        if (!IsInvoiceTemplateCustom)
+        {
+            StatusMessage = "Using the default invoice template — no custom file to open.";
+            return;
+        }
+
+        OpenPathInExplorer(TemplatePath, selectFile: true);
+    }
+
+    [RelayCommand]
+    private async Task ChooseCustomEcjTemplateAsync()
+    {
+        var path = PickDocx("Select ECJ certificate template", EcjTemplatePath);
+        if (path is null) return;
+
+        EcjTemplatePath = path;
+        await PersistPathsAsync();
+        StatusMessage = $"ECJ template set to {EcjTemplateLabel}.";
+    }
+
+    [RelayCommand]
+    private async Task UseDefaultEcjTemplateAsync()
+    {
+        EcjTemplatePath = EnsureAppTemplates().Ecj;
+        await PersistPathsAsync();
+        StatusMessage = "ECJ template reset to the app default.";
+    }
+
+    [RelayCommand]
+    private void OpenEcjTemplateFolder()
+    {
+        if (!IsEcjTemplateCustom)
+        {
+            StatusMessage = "Using the default ECJ template — no custom file to open.";
+            return;
+        }
+
+        OpenPathInExplorer(EcjTemplatePath, selectFile: true);
+    }
+
+    [RelayCommand]
+    private async Task ChangeInvoiceOutputAsync()
+    {
+        var folder = PickFolder("Select invoice output folder", OutputFolder);
+        if (folder is null) return;
+
+        OutputFolder = folder;
+        await PersistPathsAsync();
+        StatusMessage = "Invoice output folder updated.";
+    }
+
+    [RelayCommand]
+    private void OpenInvoiceOutput()
+    {
+        Directory.CreateDirectory(OutputFolder);
+        OpenPathInExplorer(OutputFolder);
+    }
+
+    [RelayCommand]
+    private async Task ChangeEcjOutputAsync()
     {
         var folder = PickFolder("Select ECJ output folder", EcjOutputFolder);
-        if (folder is null)
-            return;
+        if (folder is null) return;
 
         EcjOutputFolder = folder;
         await PersistPathsAsync();
@@ -187,49 +282,44 @@ public partial class SettingsViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task BrowseTemplateAsync()
+    private void OpenEcjOutput()
+    {
+        Directory.CreateDirectory(EcjOutputFolder);
+        OpenPathInExplorer(EcjOutputFolder);
+    }
+
+    [RelayCommand]
+    private void OpenAppDataFolder()
+    {
+        Directory.CreateDirectory(AppDataFolder);
+        Directory.CreateDirectory(BackupFolder);
+        OpenPathInExplorer(AppDataFolder);
+    }
+
+    private (string Invoice, string Ecj) EnsureAppTemplates()
+    {
+        var templatesDir = Path.Combine(AppDataFolder, "Templates");
+        var invoice = _word.EnsureDefaultTemplate(templatesDir);
+        var ecj = _ecjWord.EnsureDefaultTemplate(templatesDir);
+        return (invoice, ecj);
+    }
+
+    private static string? PickDocx(string title, string currentPath)
     {
         var dlg = new OpenFileDialog
         {
-            Title = "Select Word invoice template",
+            Title = title,
             Filter = "Word (*.docx)|*.docx",
             CheckFileExists = true
         };
 
-        var currentDir = SafeDirectoryName(TemplatePath);
+        var currentDir = SafeDirectoryName(currentPath);
         if (currentDir is not null)
             dlg.InitialDirectory = currentDir;
 
-        if (dlg.ShowDialog() != true)
-            return;
-
-        TemplatePath = Path.GetFullPath(dlg.FileName);
-        await PersistPathsAsync();
-        StatusMessage = "Template path updated.";
-    }
-
-    [RelayCommand]
-    private async Task BrowseOutputAsync()
-    {
-        var folder = PickFolder("Select invoice output folder", OutputFolder);
-        if (folder is null)
-            return;
-
-        OutputFolder = folder;
-        await PersistPathsAsync();
-        StatusMessage = "Output folder updated.";
-    }
-
-    [RelayCommand]
-    private async Task BrowseBackupAsync()
-    {
-        var folder = PickFolder("Select backup folder", BackupFolder);
-        if (folder is null)
-            return;
-
-        BackupFolder = folder;
-        await PersistPathsAsync();
-        StatusMessage = "Backup folder updated.";
+        return dlg.ShowDialog() == true
+            ? Path.GetFullPath(dlg.FileName)
+            : null;
     }
 
     private static string? PickFolder(string title, string currentPath)
@@ -252,6 +342,9 @@ public partial class SettingsViewModel : ViewModelBase
     private async Task PersistPathsAsync()
     {
         NormalizePathFields();
+        BackupFolder = DatabaseInitializer.GetDefaultBackupFolder();
+        DatabasePath = DatabaseInitializer.GetDefaultDatabasePath();
+
         _settings.TemplatePath = TemplatePath;
         _settings.OutputFolder = OutputFolder;
         _settings.EcjTemplatePath = EcjTemplatePath;
@@ -265,8 +358,8 @@ public partial class SettingsViewModel : ViewModelBase
             Directory.CreateDirectory(OutputFolder);
         if (!string.IsNullOrWhiteSpace(EcjOutputFolder))
             Directory.CreateDirectory(EcjOutputFolder);
-        if (!string.IsNullOrWhiteSpace(BackupFolder))
-            Directory.CreateDirectory(BackupFolder);
+        Directory.CreateDirectory(BackupFolder);
+        NotifyWorkspaceLabels();
     }
 
     private void NormalizePathFields()
@@ -275,7 +368,94 @@ public partial class SettingsViewModel : ViewModelBase
         OutputFolder = NormalizePath(OutputFolder) ?? OutputFolder?.Trim() ?? string.Empty;
         EcjTemplatePath = NormalizePath(EcjTemplatePath) ?? EcjTemplatePath?.Trim() ?? string.Empty;
         EcjOutputFolder = NormalizePath(EcjOutputFolder) ?? EcjOutputFolder?.Trim() ?? string.Empty;
-        BackupFolder = NormalizePath(BackupFolder) ?? BackupFolder?.Trim() ?? string.Empty;
+        BackupFolder = DatabaseInitializer.GetDefaultBackupFolder();
+    }
+
+    private static bool IsAppDefaultTemplate(string? path, string defaultFileName)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return true;
+
+        try
+        {
+            var full = Path.GetFullPath(path.Trim());
+            if (!Path.GetFileName(full).Equals(defaultFileName, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            var appDataDefault = Path.GetFullPath(Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "CarInvoice", "Templates", defaultFileName));
+            var shipped = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Templates", defaultFileName));
+            return full.Equals(appDataDefault, StringComparison.OrdinalIgnoreCase)
+                   || full.Equals(shipped, StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string SafeFileName(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return "Custom template";
+        try
+        {
+            var name = Path.GetFileName(path.Trim());
+            return string.IsNullOrWhiteSpace(name) ? "Custom template" : name;
+        }
+        catch
+        {
+            return "Custom template";
+        }
+    }
+
+    private static string SafeFolderLabel(string? path, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return fallback;
+        try
+        {
+            var name = Path.GetFileName(path.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            return string.IsNullOrWhiteSpace(name) ? fallback : name;
+        }
+        catch
+        {
+            return fallback;
+        }
+    }
+
+    private static void OpenPathInExplorer(string path, bool selectFile = false)
+    {
+        try
+        {
+            if (selectFile && File.Exists(path))
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = $"/select,\"{path}\"",
+                    UseShellExecute = true
+                });
+                return;
+            }
+
+            var dir = Directory.Exists(path) ? path : Path.GetDirectoryName(path);
+            if (string.IsNullOrWhiteSpace(dir))
+                return;
+
+            Directory.CreateDirectory(dir);
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = dir,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            // Surface via caller StatusMessage when possible; swallow here for icon buttons.
+            Debug.WriteLine($"OpenPathInExplorer failed: {ex.Message}");
+        }
     }
 
     private static string? NormalizePath(string? path)
@@ -563,7 +743,8 @@ public partial class SettingsViewModel : ViewModelBase
     [RelayCommand]
     private void BackupNow()
     {
+        BackupFolder = DatabaseInitializer.GetDefaultBackupFolder();
         DatabaseInitializer.BackupDatabase(DatabasePath, BackupFolder);
-        StatusMessage = $"Backup created in {BackupFolder}";
+        StatusMessage = "Backup created in App Data → Backups.";
     }
 }

@@ -40,15 +40,8 @@
       </Grid.ColumnDefinitions>
 
       <!-- Kachi-iro navigation rail with indigo flare -->
-      <Border BorderThickness="0" Padding="10,6">
-        <Border.Background>
-          <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="{StaticResource SidebarBackgroundColor}" Offset="0"/>
-            <GradientStop Color="{StaticResource SidebarGradientMidColor}" Offset="0.4"/>
-            <GradientStop Color="{StaticResource SidebarGradientHighlightColor}" Offset="0.7"/>
-            <GradientStop Color="{StaticResource SidebarGradientDeepColor}" Offset="1"/>
-          </LinearGradientBrush>
-        </Border.Background>
+      <Border BorderThickness="0" Padding="10,6"
+              Background="{StaticResource SidebarGradientBrush}">
         <DockPanel>
           <StackPanel DockPanel.Dock="Top">
             <DockPanel Margin="4,10,4,0" LastChildFill="True">
@@ -68,7 +61,7 @@
             </DockPanel>
             <Border Style="{StaticResource SectionRuleStyle}"
                     Background="{StaticResource FrostBorderBrush}"
-                    Margin="8,12,8,10" Opacity="0.9"/>
+                    Margin="8,12,8,4" Opacity="0.9"/>
           </StackPanel>
 
           <Border DockPanel.Dock="Bottom"
@@ -82,44 +75,53 @@
                        Opacity="0.95"/>
           </Border>
 
-          <!-- In-app acrylic tint pills (translucent fill only — no BlurEffect) -->
-          <StackPanel>
-            <Border Style="{StaticResource FrostChromeStyle}" Margin="0,0,0,6">
-              <ui:Button Content="Create Invoice" Icon="{ui:SymbolIcon DocumentAdd24}"
-                         Appearance="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                         Foreground="{StaticResource SidebarTextBrush}"
-                         FontFamily="{StaticResource BodyFont}"
-                         Command="{Binding NavigateCommand}" CommandParameter="Create"/>
-            </Border>
-            <Border Style="{StaticResource FrostChromeStyle}" Margin="0,0,0,6">
-              <ui:Button Content="Export Certificate" Icon="{ui:SymbolIcon Certificate24}"
-                         Appearance="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                         Foreground="{StaticResource SidebarTextBrush}"
-                         FontFamily="{StaticResource BodyFont}"
-                         Command="{Binding NavigateCommand}" CommandParameter="Ecj"/>
-            </Border>
-            <Border Style="{StaticResource FrostChromeStyle}" Margin="0,0,0,6">
-              <ui:Button Content="Vehicles &amp; History" Icon="{ui:SymbolIcon VehicleCar24}"
-                         Appearance="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                         Foreground="{StaticResource SidebarTextBrush}"
-                         FontFamily="{StaticResource BodyFont}"
-                         Command="{Binding NavigateCommand}" CommandParameter="Vehicles"/>
-            </Border>
-            <Border Style="{StaticResource FrostChromeStyle}" Margin="0,0,0,6">
-              <ui:Button Content="Invoices Ledger" Icon="{ui:SymbolIcon DocumentBulletList24}"
-                         Appearance="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                         Foreground="{StaticResource SidebarTextBrush}"
-                         FontFamily="{StaticResource BodyFont}"
-                         Command="{Binding NavigateCommand}" CommandParameter="Invoices"/>
-            </Border>
-            <Border Style="{StaticResource FrostChromeStyle}">
-              <ui:Button Content="Dictionaries &amp; Settings" Icon="{ui:SymbolIcon Settings24}"
-                         Appearance="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                         Foreground="{StaticResource SidebarTextBrush}"
-                         FontFamily="{StaticResource BodyFont}"
-                         Command="{Binding NavigateCommand}" CommandParameter="Settings"/>
-            </Border>
-          </StackPanel>
+          <!-- Grouped by function — frost pills, no BlurEffect -->
+          <ScrollViewer VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled"
+                        Padding="0,0,0,4">
+            <StackPanel>
+              <TextBlock Text="CREATE" Style="{StaticResource NavSectionLabelStyle}" Margin="10,4,8,6"/>
+              <Border Style="{StaticResource FrostChromeStyle}" Margin="0,0,0,4">
+                <ui:Button Content="Create Invoice" Icon="{ui:SymbolIcon DocumentAdd24}"
+                           Appearance="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                           Foreground="{StaticResource SidebarTextBrush}"
+                           FontFamily="{StaticResource BodyFont}"
+                           Command="{Binding NavigateCommand}" CommandParameter="Create"/>
+              </Border>
+              <Border Style="{StaticResource FrostChromeStyle}" Margin="0,0,0,4">
+                <ui:Button Content="Export Certificate" Icon="{ui:SymbolIcon Certificate24}"
+                           Appearance="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                           Foreground="{StaticResource SidebarTextBrush}"
+                           FontFamily="{StaticResource BodyFont}"
+                           Command="{Binding NavigateCommand}" CommandParameter="Ecj"/>
+              </Border>
+
+              <TextBlock Text="RECORDS" Style="{StaticResource NavSectionLabelStyle}"/>
+              <Border Style="{StaticResource FrostChromeStyle}" Margin="0,0,0,4">
+                <ui:Button Content="Vehicles &amp; History" Icon="{ui:SymbolIcon VehicleCar24}"
+                           Appearance="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                           Foreground="{StaticResource SidebarTextBrush}"
+                           FontFamily="{StaticResource BodyFont}"
+                           Command="{Binding NavigateCommand}" CommandParameter="Vehicles"/>
+              </Border>
+              <Border Style="{StaticResource FrostChromeStyle}" Margin="0,0,0,4">
+                <ui:Button Content="Invoices Ledger" Icon="{ui:SymbolIcon DocumentBulletList24}"
+                           Appearance="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                           Foreground="{StaticResource SidebarTextBrush}"
+                           FontFamily="{StaticResource BodyFont}"
+                           Command="{Binding NavigateCommand}" CommandParameter="Invoices"/>
+              </Border>
+
+              <TextBlock Text="SETUP" Style="{StaticResource NavSectionLabelStyle}"/>
+              <Border Style="{StaticResource FrostChromeStyle}">
+                <ui:Button Content="Dictionaries &amp; Settings" Icon="{ui:SymbolIcon Settings24}"
+                           Appearance="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                           Foreground="{StaticResource SidebarTextBrush}"
+                           FontFamily="{StaticResource BodyFont}"
+                           Command="{Binding NavigateCommand}" CommandParameter="Settings"/>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
         </DockPanel>
       </Border>
 

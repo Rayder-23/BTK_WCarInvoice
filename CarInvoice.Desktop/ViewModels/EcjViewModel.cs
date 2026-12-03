@@ -36,7 +36,7 @@ public partial class EcjViewModel : ViewModelBase
     [ObservableProperty] private string _qrPayloadDisplay = string.Empty;
     [ObservableProperty] private bool _qrDecoded;
 
-    /// <summary>Windows path with real backslashes — bind with PathTextStyle (not Yu Gothic / BannerTextStyle).</summary>
+    /// <summary>Windows path — bind with PathTextStyle / PathToolTipStyle (not BannerTextStyle).</summary>
     public string? GeneratedDocPathDisplay =>
         string.IsNullOrWhiteSpace(GeneratedDocPath)
             ? null
