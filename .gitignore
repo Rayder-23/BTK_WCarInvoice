@@ -47,3 +47,8 @@ _tmp_*/
 
 ## Example files
 ECJ/
+
+## Installer build output
+Installer/output/
+Installer/prereqs/
+Installer/publish/
