@@ -15,10 +15,13 @@ public partial class SettingsViewModel : ViewModelBase
     private readonly IAppSettingsService _settings;
     private readonly IJapaneseTranslationService _translator;
     private readonly IWordInvoiceGeneratorService _word;
+    private readonly IEcjCertificateGeneratorService _ecjWord;
     private readonly IExcelService _excel;
 
     [ObservableProperty] private string _templatePath = string.Empty;
     [ObservableProperty] private string _outputFolder = string.Empty;
+    [ObservableProperty] private string _ecjTemplatePath = string.Empty;
+    [ObservableProperty] private string _ecjOutputFolder = string.Empty;
     [ObservableProperty] private string _backupFolder = string.Empty;
     [ObservableProperty] private string _databasePath = string.Empty;
     [ObservableProperty] private string _currency = "USD";
@@ -57,7 +60,7 @@ public partial class SettingsViewModel : ViewModelBase
     public ObservableCollection<BankProfile> BankProfiles { get; } = new();
     public ObservableCollection<string> Categories { get; } = new()
     {
-        "Color", "Condition/History", "Grade/Spec", "Fuel/Transmission"
+        "Color", "Condition/History", "Grade/Spec", "Fuel/Transmission", "ECJ/Certificate"
     };
 
     public SettingsViewModel(
@@ -65,12 +68,14 @@ public partial class SettingsViewModel : ViewModelBase
         IAppSettingsService settings,
         IJapaneseTranslationService translator,
         IWordInvoiceGeneratorService word,
+        IEcjCertificateGeneratorService ecjWord,
         IExcelService excel)
     {
         _uow = uow;
         _settings = settings;
         _translator = translator;
         _word = word;
+        _ecjWord = ecjWord;
         _excel = excel;
     }
 
@@ -83,6 +88,8 @@ public partial class SettingsViewModel : ViewModelBase
             await _settings.LoadAsync();
             TemplatePath = _settings.TemplatePath;
             OutputFolder = _settings.OutputFolder;
+            EcjTemplatePath = _settings.EcjTemplatePath;
+            EcjOutputFolder = _settings.EcjOutputFolder;
             BackupFolder = _settings.BackupFolder;
             DatabasePath = _settings.DatabasePath;
             Currency = AppSettingsService.NormalizeCurrency(_settings.Currency);
@@ -141,7 +148,42 @@ public partial class SettingsViewModel : ViewModelBase
         NormalizePathFields();
         await PersistPathsAsync();
         _word.EnsureDefaultTemplate(System.IO.Path.GetDirectoryName(TemplatePath) ?? "Templates");
+        _ecjWord.EnsureDefaultTemplate(System.IO.Path.GetDirectoryName(EcjTemplatePath) ?? "Templates");
         StatusMessage = "Settings saved.";
+    }
+
+    [RelayCommand]
+    private async Task BrowseEcjTemplateAsync()
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Select ECJ Word template",
+            Filter = "Word (*.docx)|*.docx",
+            CheckFileExists = true
+        };
+
+        var currentDir = SafeDirectoryName(EcjTemplatePath);
+        if (currentDir is not null)
+            dlg.InitialDirectory = currentDir;
+
+        if (dlg.ShowDialog() != true)
+            return;
+
+        EcjTemplatePath = Path.GetFullPath(dlg.FileName);
+        await PersistPathsAsync();
+        StatusMessage = "ECJ template path updated.";
+    }
+
+    [RelayCommand]
+    private async Task BrowseEcjOutputAsync()
+    {
+        var folder = PickFolder("Select ECJ output folder", EcjOutputFolder);
+        if (folder is null)
+            return;
+
+        EcjOutputFolder = folder;
+        await PersistPathsAsync();
+        StatusMessage = "ECJ output folder updated.";
     }
 
     [RelayCommand]
@@ -212,6 +254,8 @@ public partial class SettingsViewModel : ViewModelBase
         NormalizePathFields();
         _settings.TemplatePath = TemplatePath;
         _settings.OutputFolder = OutputFolder;
+        _settings.EcjTemplatePath = EcjTemplatePath;
+        _settings.EcjOutputFolder = EcjOutputFolder;
         _settings.BackupFolder = BackupFolder;
         _settings.Currency = AppSettingsService.NormalizeCurrency(Currency);
         Currency = _settings.Currency;
@@ -219,6 +263,8 @@ public partial class SettingsViewModel : ViewModelBase
 
         if (!string.IsNullOrWhiteSpace(OutputFolder))
             Directory.CreateDirectory(OutputFolder);
+        if (!string.IsNullOrWhiteSpace(EcjOutputFolder))
+            Directory.CreateDirectory(EcjOutputFolder);
         if (!string.IsNullOrWhiteSpace(BackupFolder))
             Directory.CreateDirectory(BackupFolder);
     }
@@ -227,6 +273,8 @@ public partial class SettingsViewModel : ViewModelBase
     {
         TemplatePath = NormalizePath(TemplatePath) ?? TemplatePath?.Trim() ?? string.Empty;
         OutputFolder = NormalizePath(OutputFolder) ?? OutputFolder?.Trim() ?? string.Empty;
+        EcjTemplatePath = NormalizePath(EcjTemplatePath) ?? EcjTemplatePath?.Trim() ?? string.Empty;
+        EcjOutputFolder = NormalizePath(EcjOutputFolder) ?? EcjOutputFolder?.Trim() ?? string.Empty;
         BackupFolder = NormalizePath(BackupFolder) ?? BackupFolder?.Trim() ?? string.Empty;
     }
 

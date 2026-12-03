@@ -36,8 +36,14 @@ public partial class App : Application
             services.AddSingleton<IExcelService, ExcelService>();
             services.AddSingleton<IWordInvoiceGeneratorService, WordInvoiceGeneratorService>();
             services.AddSingleton<IDictionaryLearningService, DictionaryLearningService>();
+            services.AddSingleton<IEcjOcrService, EcjZoneOcrService>();
+            services.AddSingleton<IEcjFreeTextTranslator, OnnxEcjFreeTextTranslator>();
+            services.AddSingleton<IEcjCertificateTranslator, EcjCertificateTranslator>();
+            services.AddSingleton<IEcjCertificateGeneratorService, EcjCertificateGeneratorService>();
+            services.AddSingleton<IEcjCertificateService, EcjCertificateService>();
 
             services.AddSingleton<CreateInvoiceViewModel>();
+            services.AddSingleton<EcjViewModel>();
             services.AddSingleton<VehiclesViewModel>();
             services.AddSingleton<InvoicesViewModel>();
             services.AddSingleton<SettingsViewModel>();
@@ -78,6 +84,7 @@ public partial class App : Application
             await DatabaseInitializer.InitializeAsync(Host.Services, createBackup: true);
 
             var word = Host.Services.GetRequiredService<IWordInvoiceGeneratorService>();
+            var ecjWord = Host.Services.GetRequiredService<IEcjCertificateGeneratorService>();
             var settings = Host.Services.GetRequiredService<IAppSettingsService>();
             await settings.LoadAsync();
             settings.Currency = AppSettingsService.NormalizeCurrency(settings.Currency);
@@ -85,13 +92,21 @@ public partial class App : Application
             var appData = System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CarInvoice");
             var templatesDir = System.IO.Path.Combine(appData, "Templates");
-            word.EnsureDefaultTemplate(System.IO.Path.Combine(AppContext.BaseDirectory, "Templates"));
+            var shippedTemplates = System.IO.Path.Combine(AppContext.BaseDirectory, "Templates");
+            word.EnsureDefaultTemplate(shippedTemplates);
             var template = word.EnsureDefaultTemplate(templatesDir);
             if (string.IsNullOrWhiteSpace(settings.TemplatePath) || !File.Exists(settings.TemplatePath))
                 settings.TemplatePath = template;
 
+            ecjWord.EnsureDefaultTemplate(shippedTemplates);
+            var ecjTemplate = ecjWord.EnsureDefaultTemplate(templatesDir);
+            if (string.IsNullOrWhiteSpace(settings.EcjTemplatePath) || !File.Exists(settings.EcjTemplatePath))
+                settings.EcjTemplatePath = ecjTemplate;
+
             Directory.CreateDirectory(settings.OutputFolder);
+            Directory.CreateDirectory(settings.EcjOutputFolder);
             Directory.CreateDirectory(settings.BackupFolder);
+            EnsureOcrModelsCopied(appData);
             await settings.SaveAsync();
 
             var translator = Host.Services.GetRequiredService<IJapaneseTranslationService>();
@@ -118,5 +133,21 @@ public partial class App : Application
         await Host.StopAsync();
         Host.Dispose();
         base.OnExit(e);
+    }
+
+    /// <summary>Copies RapidOCR ONNX models (Japanese) into LocalAppData.</summary>
+    private static void EnsureOcrModelsCopied(string appData)
+    {
+        var dest = System.IO.Path.Combine(appData, "OcrModels");
+        Directory.CreateDirectory(dest);
+        var src = System.IO.Path.Combine(AppContext.BaseDirectory, "OcrModels");
+        if (!Directory.Exists(src)) return;
+        foreach (var file in Directory.GetFiles(src))
+        {
+            var name = System.IO.Path.GetFileName(file);
+            var target = System.IO.Path.Combine(dest, name);
+            if (!File.Exists(target) || new FileInfo(target).Length != new FileInfo(file).Length)
+                File.Copy(file, target, overwrite: true);
+        }
     }
 }

@@ -17,6 +17,8 @@ public sealed class AppSettingsService : IAppSettingsService
         TemplatePath = System.IO.Path.Combine(AppContext.BaseDirectory, "Templates", "DefaultInvoiceTemplate.docx");
         OutputFolder = System.IO.Path.Combine(appDir, "Invoices");
         BackupFolder = DatabaseInitializer.GetDefaultBackupFolder();
+        EcjTemplatePath = System.IO.Path.Combine(AppContext.BaseDirectory, "Templates", "EcjCertificateTemplate.docx");
+        EcjOutputFolder = System.IO.Path.Combine(appDir, "ECJ");
         Currency = "USD";
     }
 
@@ -25,6 +27,8 @@ public sealed class AppSettingsService : IAppSettingsService
     public string OutputFolder { get; set; }
     public string BackupFolder { get; set; }
     public string Currency { get; set; }
+    public string EcjTemplatePath { get; set; }
+    public string EcjOutputFolder { get; set; }
 
     public async Task LoadAsync(CancellationToken ct = default)
     {
@@ -34,6 +38,8 @@ public sealed class AppSettingsService : IAppSettingsService
         BackupFolder = Get(settings, nameof(BackupFolder), BackupFolder);
         Currency = NormalizeCurrency(Get(settings, nameof(Currency), Currency));
         DatabasePath = Get(settings, nameof(DatabasePath), DatabasePath);
+        EcjTemplatePath = Get(settings, nameof(EcjTemplatePath), EcjTemplatePath);
+        EcjOutputFolder = Get(settings, nameof(EcjOutputFolder), EcjOutputFolder);
     }
 
     /// <summary>Trim / uppercase ISO-ish code. Empty falls back to USD. No FX conversion.</summary>
@@ -52,6 +58,8 @@ public sealed class AppSettingsService : IAppSettingsService
         Currency = NormalizeCurrency(Currency);
         await UpsertAsync(nameof(Currency), Currency, ct);
         await UpsertAsync(nameof(DatabasePath), DatabasePath, ct);
+        await UpsertAsync(nameof(EcjTemplatePath), EcjTemplatePath, ct);
+        await UpsertAsync(nameof(EcjOutputFolder), EcjOutputFolder, ct);
         await _db.SaveChangesAsync(ct);
     }
 

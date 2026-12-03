@@ -1,0 +1,569 @@
+<UserControl x:Class="CarInvoice.Desktop.Views.EcjView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:ctrl="clr-namespace:CarInvoice.Desktop.Controls"
+             Background="{StaticResource AppBackgroundBrush}"
+             Foreground="{StaticResource TextPrimaryBrush}"
+             FontFamily="{StaticResource BodyFont}"
+             AllowDrop="True"
+             Drop="OnDrop"
+             DragOver="OnDragOver">
+  <UserControl.Resources>
+    <Style x:Key="ReviewFieldBorderStyle" TargetType="Border">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+  </UserControl.Resources>
+  <Grid>
+  <DockPanel>
+    <ctrl:PageHeader DockPanel.Dock="Top"
+                     Eyebrow="ECJ"
+                     Title="Export Certificate"
+                     Subtitle="Scan Japanese 輸出予定届出証明書 PDF → offline RapidOCR → English Word certificate."/>
+
+    <Border DockPanel.Dock="Top" Style="{StaticResource CardSurfaceStyle}" Padding="12,10" Margin="0,0,0,12">
+      <DockPanel LastChildFill="True">
+        <TextBlock DockPanel.Dock="Left" Text="SOURCE" Style="{StaticResource ToolbarCaptionStyle}" Margin="0,0,10,0"/>
+
+        <Border DockPanel.Dock="Right"
+                Style="{StaticResource SuccessBadgeStyle}"
+                Padding="10,5"
+                Margin="12,0,0,0"
+                VerticalAlignment="Center"
+                Visibility="{Binding OcrReady, Converter={StaticResource BoolToVis}}">
+          <TextBlock Text="RapidOCR ready"
+                     Foreground="{StaticResource SuccessTextBrush}"
+                     FontFamily="{StaticResource BodyFont}"
+                     FontSize="11" FontWeight="SemiBold"/>
+        </Border>
+        <Border DockPanel.Dock="Right"
+                Style="{StaticResource WarningBannerStyle}"
+                Padding="10,5"
+                Margin="12,0,0,0"
+                VerticalAlignment="Center"
+                Visibility="{Binding OcrReady, Converter={StaticResource InverseBoolToVis}}">
+          <TextBlock Text="OCR models missing"
+                     Foreground="{StaticResource WarningTextBrush}"
+                     FontFamily="{StaticResource BodyFont}"
+                     FontSize="11" FontWeight="SemiBold"/>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <ui:Button Content="Open PDF" Icon="{ui:SymbolIcon Document24}" Appearance="Primary"
+                     Command="{Binding BrowsePdfCommand}" Margin="0,0,8,0"
+                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"/>
+          <ui:Button Content="Re-parse Source" Icon="{ui:SymbolIcon ArrowSync24}" Appearance="Secondary"
+                     Command="{Binding ReparseRawCommand}" Margin="0,0,8,0"
+                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"/>
+          <ui:Button Content="Clear" Icon="{ui:SymbolIcon Eraser24}" Appearance="Secondary"
+                     Command="{Binding ClearFormCommand}"
+                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top"
+            Style="{StaticResource WarningBannerStyle}"
+            Padding="12,8"
+            Margin="0,0,0,10"
+            Visibility="{Binding HasReviewWarnings, Converter={StaticResource BoolToVis}}">
+      <TextBlock Text="{Binding ReviewBannerText}"
+                 Style="{StaticResource BannerTextStyle}"
+                 Foreground="{StaticResource WarningTextBrush}"
+                 TextWrapping="Wrap"/>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource CardSurfaceStyle}" Padding="12,10" Margin="0,8,0,0">
+      <StackPanel Orientation="Horizontal">
+        <ui:Button Content="Generate Word (.docx)" Command="{Binding GenerateWordCommand}"
+                   Margin="0,0,8,0" Appearance="Primary"
+                   IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"/>
+        <ui:Button Content="Generate &amp; Open Word" Command="{Binding GenerateAndOpenCommand}"
+                   Appearance="Secondary"/>
+      </StackPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom"
+            Visibility="{Binding HasStatusMessage, Converter={StaticResource BoolToVis}}"
+            Margin="0,8,0,0">
+      <Border.Style>
+        <Style TargetType="Border" BasedOn="{StaticResource StatusBannerStyle}">
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding StatusSeverity}" Value="Success">
+              <Setter Property="Background" Value="{StaticResource SuccessBackgroundBrush}"/>
+              <Setter Property="BorderBrush" Value="{StaticResource SuccessTextBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding StatusSeverity}" Value="Warning">
+              <Setter Property="Background" Value="{StaticResource WarningBackgroundBrush}"/>
+              <Setter Property="BorderBrush" Value="{StaticResource WarningTextBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding StatusSeverity}" Value="Error">
+              <Setter Property="Background" Value="{StaticResource DangerBackgroundBrush}"/>
+              <Setter Property="BorderBrush" Value="{StaticResource DangerTextBrush}"/>
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Border.Style>
+      <DockPanel LastChildFill="True">
+        <StackPanel DockPanel.Dock="Right"
+                    Orientation="Horizontal"
+                    VerticalAlignment="Center"
+                    Margin="12,0,0,0"
+                    Visibility="{Binding ShowGenerationActions, Converter={StaticResource BoolToVis}}">
+          <Button Style="{StaticResource StatusIconButtonStyle}"
+                  ToolTip="Open folder"
+                  Command="{Binding OpenGeneratedFolderCommand}">
+            <ui:SymbolIcon Symbol="FolderOpen24" FontSize="16"
+                           Foreground="{StaticResource SuccessTextBrush}"/>
+          </Button>
+          <Button Style="{StaticResource StatusIconButtonStyle}"
+                  ToolTip="Open document"
+                  Command="{Binding OpenGeneratedDocCommand}">
+            <ui:SymbolIcon Symbol="Document24" FontSize="16"
+                           Foreground="{StaticResource SuccessTextBrush}"/>
+          </Button>
+        </StackPanel>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource BannerTextStyle}"
+                     TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding GeneratedDocPathDisplay}"
+                     Style="{StaticResource PathTextStyle}"
+                     Foreground="{StaticResource SuccessTextBrush}"
+                     Margin="0,4,0,0"
+                     Visibility="{Binding ShowGenerationActions, Converter={StaticResource BoolToVis}}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="1.05*"/>
+        <ColumnDefinition Width="12"/>
+        <ColumnDefinition Width="1*"/>
+      </Grid.ColumnDefinitions>
+
+      <!-- Left: rendered page preview -->
+      <Border Style="{StaticResource CardSurfaceStyle}" Padding="10">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="True">
+            <ctrl:SectionHeader DockPanel.Dock="Left" Eyebrow="PREVIEW" Title="Certificate page"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+              <ui:Button Content="−" Appearance="Secondary" Padding="8,2" Margin="0,0,4,0"
+                         Command="{Binding ZoomOutCommand}" ToolTip="Zoom out"/>
+              <ui:Button Content="100%" Appearance="Secondary" Padding="8,2" Margin="0,0,4,0"
+                         Command="{Binding ZoomResetCommand}" ToolTip="Reset zoom"/>
+              <ui:Button Content="+" Appearance="Secondary" Padding="8,2"
+                         Command="{Binding ZoomInCommand}" ToolTip="Zoom in"/>
+            </StackPanel>
+          </DockPanel>
+          <TextBlock DockPanel.Dock="Top"
+                     Text="{Binding SourcePdfPath}"
+                     Style="{StaticResource PathTextStyle}"
+                     Margin="0,0,0,8"
+                     TextWrapping="Wrap"
+                     Visibility="{Binding SourcePdfPath, Converter={StaticResource NullOrEmptyToVis}}"/>
+          <TextBlock DockPanel.Dock="Top"
+                     Text="{Binding QrPayloadDisplay, StringFormat=QR: {0}}"
+                     Style="{StaticResource MonoPlateStyle}"
+                     FontSize="11"
+                     Margin="0,0,0,8"
+                     Visibility="{Binding QrDecoded, Converter={StaticResource BoolToVis}}"/>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                        Background="{StaticResource AppBackgroundBrush}">
+            <Image Source="{Binding PreviewImage}"
+                   Stretch="Uniform"
+                   MaxWidth="1400"
+                   HorizontalAlignment="Left"
+                   VerticalAlignment="Top"
+                   Visibility="{Binding HasPreview, Converter={StaticResource BoolToVis}}">
+              <Image.LayoutTransform>
+                <ScaleTransform ScaleX="{Binding PreviewZoom}" ScaleY="{Binding PreviewZoom}"/>
+              </Image.LayoutTransform>
+            </Image>
+          </ScrollViewer>
+          <TextBlock Text="Open a PDF to see the rendered page."
+                     Style="{StaticResource MutedTextStyle}"
+                     VerticalAlignment="Center" HorizontalAlignment="Center"
+                     Visibility="{Binding HasPreview, Converter={StaticResource InverseBoolToVis}}"/>
+        </DockPanel>
+      </Border>
+
+      <!-- Right: editable fields -->
+      <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+        <StackPanel>
+          <Border Style="{StaticResource ChassisPlateCardStyle}" Margin="0,0,0,12" Padding="14">
+            <StackPanel>
+              <ctrl:SectionHeader Eyebrow="CHASSIS PLATE" Title="Identity"/>
+              <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition/><RowDefinition/><RowDefinition/>
+                </Grid.RowDefinitions>
+                <StackPanel>
+                  <TextBlock Text="Certificate No" Style="{StaticResource FieldLabelStyle}"/>
+                  <Border>
+                    <Border.Style>
+                      <Style TargetType="Border" BasedOn="{StaticResource ReviewFieldBorderStyle}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding ReviewCertificateNo}" Value="True">
+                            <Setter Property="Background" Value="{StaticResource WarningBackgroundBrush}"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource WarningTextBrush}"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Setter Property="Padding" Value="4"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBox Text="{Binding CertificateNo, UpdateSourceTrigger=PropertyChanged}"/>
+                  </Border>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Text="Arrangement No" Style="{StaticResource FieldLabelStyle}"/>
+                  <Border>
+                    <Border.Style>
+                      <Style TargetType="Border" BasedOn="{StaticResource ReviewFieldBorderStyle}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding ReviewArrangementNo}" Value="True">
+                            <Setter Property="Background" Value="{StaticResource WarningBackgroundBrush}"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource WarningTextBrush}"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Setter Property="Padding" Value="4"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBox Text="{Binding ArrangementNo, UpdateSourceTrigger=PropertyChanged}"
+                             FontFamily="{StaticResource ChassisMonoFont}"/>
+                  </Border>
+                </StackPanel>
+                <StackPanel Grid.Row="1" Margin="0,8,0,0">
+                  <TextBlock Text="Registration No" Style="{StaticResource FieldLabelStyle}"/>
+                  <Border>
+                    <Border.Style>
+                      <Style TargetType="Border" BasedOn="{StaticResource ReviewFieldBorderStyle}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding ReviewRegistrationNo}" Value="True">
+                            <Setter Property="Background" Value="{StaticResource WarningBackgroundBrush}"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource WarningTextBrush}"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Setter Property="Padding" Value="4"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBox Text="{Binding RegistrationNo, UpdateSourceTrigger=PropertyChanged}"/>
+                  </Border>
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,8,0,0">
+                  <TextBlock Text="Chassis No" Style="{StaticResource FieldLabelStyle}"/>
+                  <Border>
+                    <Border.Style>
+                      <Style TargetType="Border" BasedOn="{StaticResource ReviewFieldBorderStyle}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding ReviewChassisNo}" Value="True">
+                            <Setter Property="Background" Value="{StaticResource WarningBackgroundBrush}"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource WarningTextBrush}"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Setter Property="Padding" Value="4"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBox Text="{Binding ChassisNo, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource ChassisTextBoxStyle}"/>
+                  </Border>
+                </StackPanel>
+                <StackPanel Grid.Row="2" Margin="0,8,0,0">
+                  <TextBlock Text="Date of Registration" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding DateOfRegistration, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,8,0,0">
+                  <TextBlock Text="First Reg. Date" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding FirstRegDate, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Grid Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource CardSurfaceStyle}" Padding="14">
+              <StackPanel>
+                <ctrl:SectionHeader Eyebrow="VEHICLE" Title="Maker &amp; Model"/>
+                <TextBlock Text="Trademark of the maker" Style="{StaticResource FieldLabelStyle}" Margin="0,8,0,0"/>
+                <TextBox Text="{Binding MakerTrademark, UpdateSourceTrigger=PropertyChanged}"/>
+                <TextBlock Text="Model" Style="{StaticResource FieldLabelStyle}" Margin="0,8,0,0"/>
+                <TextBox Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}"
+                         FontFamily="{StaticResource ChassisMonoFont}"/>
+                <TextBlock Text="Engine Model" Style="{StaticResource FieldLabelStyle}" Margin="0,8,0,0"/>
+                <TextBox Text="{Binding EngineModel, UpdateSourceTrigger=PropertyChanged}"
+                         FontFamily="{StaticResource ChassisMonoFont}"/>
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource CardSurfaceStyle}" Padding="14">
+              <StackPanel>
+                <ctrl:SectionHeader Eyebrow="PARTIES" Title="Owner &amp; User"/>
+                <DockPanel Margin="0,8,0,0">
+                  <ui:Button DockPanel.Dock="Right" Content="Save glossary" Appearance="Secondary" Padding="8,2"
+                             FontSize="11" Command="{Binding SaveOwnerGlossaryCommand}"
+                             ToolTip="Save owner name translation to EcjOwner glossary"/>
+                  <TextBlock Text="Name of Owner" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <Border>
+                    <Border.Style>
+                      <Style TargetType="Border" BasedOn="{StaticResource ReviewFieldBorderStyle}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding ReviewNameOfOwner}" Value="True">
+                            <Setter Property="Background" Value="{StaticResource WarningBackgroundBrush}"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource WarningTextBrush}"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Setter Property="Padding" Value="4"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBox Text="{Binding NameOfOwner, UpdateSourceTrigger=PropertyChanged}"/>
+                  </Border>
+                <DockPanel Margin="0,8,0,0">
+                  <ui:Button DockPanel.Dock="Right" Content="Save glossary" Appearance="Secondary" Padding="8,2"
+                             FontSize="11" Command="{Binding SaveOwnerAddressGlossaryCommand}"/>
+                  <TextBlock Text="Address of Owner" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <Border>
+                    <Border.Style>
+                      <Style TargetType="Border" BasedOn="{StaticResource ReviewFieldBorderStyle}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding ReviewAddressOfOwner}" Value="True">
+                            <Setter Property="Background" Value="{StaticResource WarningBackgroundBrush}"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource WarningTextBrush}"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Setter Property="Padding" Value="4"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBox Text="{Binding AddressOfOwner, UpdateSourceTrigger=PropertyChanged}"
+                           TextWrapping="Wrap" AcceptsReturn="True" Height="48"/>
+                  </Border>
+                <DockPanel Margin="0,8,0,0">
+                  <ui:Button DockPanel.Dock="Right" Content="Save glossary" Appearance="Secondary" Padding="8,2"
+                             FontSize="11" Command="{Binding SaveUserGlossaryCommand}"/>
+                  <TextBlock Text="Name of User" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <Border>
+                    <Border.Style>
+                      <Style TargetType="Border" BasedOn="{StaticResource ReviewFieldBorderStyle}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding ReviewNameOfUser}" Value="True">
+                            <Setter Property="Background" Value="{StaticResource WarningBackgroundBrush}"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource WarningTextBrush}"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Setter Property="Padding" Value="4"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBox Text="{Binding NameOfUser, UpdateSourceTrigger=PropertyChanged}"/>
+                  </Border>
+                <DockPanel Margin="0,8,0,0">
+                  <ui:Button DockPanel.Dock="Right" Content="Save glossary" Appearance="Secondary" Padding="8,2"
+                             FontSize="11" Command="{Binding SaveUserAddressGlossaryCommand}"/>
+                  <TextBlock Text="Address of User" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <Border>
+                    <Border.Style>
+                      <Style TargetType="Border" BasedOn="{StaticResource ReviewFieldBorderStyle}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding ReviewAddressOfUser}" Value="True">
+                            <Setter Property="Background" Value="{StaticResource WarningBackgroundBrush}"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource WarningTextBrush}"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Setter Property="Padding" Value="4"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBox Text="{Binding AddressOfUser, UpdateSourceTrigger=PropertyChanged}"
+                           TextWrapping="Wrap" AcceptsReturn="True" Height="48"/>
+                  </Border>
+                <DockPanel Margin="0,8,0,0">
+                  <ui:Button DockPanel.Dock="Right" Content="Save glossary" Appearance="Secondary" Padding="8,2"
+                             FontSize="11" Command="{Binding SaveLocalityGlossaryCommand}"/>
+                  <TextBlock Text="Locality of principal abode" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <Border>
+                    <Border.Style>
+                      <Style TargetType="Border" BasedOn="{StaticResource ReviewFieldBorderStyle}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding ReviewLocality}" Value="True">
+                            <Setter Property="Background" Value="{StaticResource WarningBackgroundBrush}"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource WarningTextBrush}"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Setter Property="Padding" Value="4"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBox Text="{Binding LocalityOfPrincipalAbode, UpdateSourceTrigger=PropertyChanged}"
+                           TextWrapping="Wrap"/>
+                  </Border>
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <Border Style="{StaticResource CardSurfaceStyle}" Padding="14" Margin="0,0,0,12">
+            <StackPanel>
+              <ctrl:SectionHeader Eyebrow="SPECS" Title="Classification, weights &amp; dimensions"/>
+              <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/><ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="*"/><ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="*"/><ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                </Grid.RowDefinitions>
+
+                <StackPanel>
+                  <TextBlock Text="Classification" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding ClassificationOfVehicle, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Text="Use" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding Use, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                  <TextBlock Text="Purpose" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding Purpose, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="6">
+                  <TextBlock Text="Type of Body" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding TypeOfBody, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Margin="0,8,0,0">
+                  <TextBlock Text="Fixed Number" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding FixedNumber, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,8,0,0">
+                  <TextBlock Text="Maxim. Carry" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding MaximCarry, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="4" Margin="0,8,0,0">
+                  <TextBlock Text="Weight" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding Weight, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="6" Margin="0,8,0,0">
+                  <TextBlock Text="G/Weight" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding GrossWeight, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="2" Margin="0,8,0,0">
+                  <TextBlock Text="Engine Capacity" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding EngineCapacity, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,8,0,0">
+                  <TextBlock Text="Fuel" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding ClassificationOfFuel, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Row="2" Grid.Column="4" Margin="0,8,0,0">
+                  <TextBlock Text="Specification No" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding SpecificationNo, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Row="2" Grid.Column="6" Margin="0,8,0,0">
+                  <TextBlock Text="Classification No" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding ClassificationNo, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="3" Margin="0,8,0,0">
+                  <TextBlock Text="Length" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding Length, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Row="3" Grid.Column="2" Margin="0,8,0,0">
+                  <TextBlock Text="Width" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding Width, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Row="3" Grid.Column="4" Margin="0,8,0,0">
+                  <TextBlock Text="Height" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding Height, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Row="3" Grid.Column="6" Margin="0,8,0,0">
+                  <TextBlock Text="Export scheduled day" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding ExportScheduledDay, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="4" Margin="0,8,0,0">
+                  <TextBlock Text="FF Weight" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding FfWeight, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Row="4" Grid.Column="2" Margin="0,8,0,0">
+                  <TextBlock Text="FR Weight" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding FrWeight, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Row="4" Grid.Column="4" Margin="0,8,0,0">
+                  <TextBlock Text="RF Weight" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding RfWeight, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Grid.Row="4" Grid.Column="6" Margin="0,8,0,0">
+                  <TextBlock Text="RR Weight" Style="{StaticResource FieldLabelStyle}"/>
+                  <TextBox Text="{Binding RrWeight, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource CardSurfaceStyle}" Padding="14" Margin="0,0,0,12">
+            <StackPanel>
+              <ctrl:SectionHeader Eyebrow="FOOTER" Title="Note &amp; issue"/>
+              <TextBlock Text="Issue Date" Style="{StaticResource FieldLabelStyle}" Margin="0,8,0,0"/>
+              <TextBox Text="{Binding IssueDate, UpdateSourceTrigger=PropertyChanged}" Width="200" HorizontalAlignment="Left"/>
+              <TextBlock Text="Transport Branch Director" Style="{StaticResource FieldLabelStyle}" Margin="0,8,0,0"/>
+              <TextBox Text="{Binding TransportBranchDirector, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="40"/>
+              <TextBlock Text="Note" Style="{StaticResource FieldLabelStyle}" Margin="0,8,0,0"/>
+              <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="64"/>
+              <TextBlock Text="Authority" Style="{StaticResource FieldLabelStyle}" Margin="0,8,0,0"/>
+              <TextBox Text="{Binding AuthorityLine, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="48"/>
+            </StackPanel>
+          </Border>
+
+          <Expander Style="{StaticResource SourceTextExpanderStyle}" IsExpanded="False" Margin="0,0,0,8">
+            <Expander.Header>
+              <TextBlock Text="JP → EN  ·  RAW SOURCE" Style="{StaticResource ToolbarCaptionStyle}"/>
+            </Expander.Header>
+            <TextBox Text="{Binding RawSourceText, UpdateSourceTrigger=PropertyChanged}"
+                     Style="{StaticResource SourceMonoTextBoxStyle}"
+                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160"
+                     VerticalScrollBarVisibility="Auto"/>
+          </Expander>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+
+    <Border Background="{StaticResource FrostGlassStrongBrush}"
+            Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"
+            Panel.ZIndex="20">
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+        <ui:ProgressRing IsIndeterminate="True" Width="48" Height="48"
+                         Foreground="{StaticResource PrimaryAccentBrush}"/>
+        <TextBlock Text="Reading certificate…"
+                   Style="{StaticResource SectionTitleStyle}"
+                   Foreground="{StaticResource TextPrimaryBrush}"
+                   HorizontalAlignment="Center"
+                   Margin="0,14,0,0"/>
+        <TextBlock Text="PDFium render + zone OCR can take 15–40 seconds."
+                   Style="{StaticResource MutedTextStyle}"
+                   HorizontalAlignment="Center"
+                   Margin="0,6,0,0"/>
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

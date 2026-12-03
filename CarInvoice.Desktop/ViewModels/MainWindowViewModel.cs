@@ -6,6 +6,7 @@ namespace CarInvoice.Desktop.ViewModels;
 public partial class MainWindowViewModel : ObservableObject
 {
     private readonly CreateInvoiceViewModel _createInvoice;
+    private readonly EcjViewModel _ecj;
     private readonly VehiclesViewModel _vehicles;
     private readonly InvoicesViewModel _invoices;
     private readonly SettingsViewModel _settings;
@@ -18,11 +19,13 @@ public partial class MainWindowViewModel : ObservableObject
 
     public MainWindowViewModel(
         CreateInvoiceViewModel createInvoice,
+        EcjViewModel ecj,
         VehiclesViewModel vehicles,
         InvoicesViewModel invoices,
         SettingsViewModel settings)
     {
         _createInvoice = createInvoice;
+        _ecj = ecj;
         _vehicles = vehicles;
         _invoices = invoices;
         _settings = settings;
@@ -34,6 +37,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         CurrentPage = page switch
         {
+            "Ecj" => _ecj,
             "Vehicles" => _vehicles,
             "Invoices" => _invoices,
             "Settings" => _settings,
@@ -41,6 +45,7 @@ public partial class MainWindowViewModel : ObservableObject
         };
 
         if (CurrentPage is CreateInvoiceViewModel c) _ = c.RefreshFromDataStoresAsync();
+        if (CurrentPage is EcjViewModel e) _ = e.RefreshAsync();
         if (CurrentPage is VehiclesViewModel v) _ = v.LoadAsync();
         if (CurrentPage is InvoicesViewModel i) _ = i.LoadAsync();
         if (CurrentPage is SettingsViewModel s) _ = s.LoadAsync();

@@ -21,6 +21,7 @@
           </Grid.ColumnDefinitions>
           <Grid.RowDefinitions>
             <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+            <RowDefinition/><RowDefinition/>
           </Grid.RowDefinitions>
 
           <TextBlock Text="Word Template" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
@@ -37,23 +38,37 @@
           <ui:Button Grid.Row="1" Grid.Column="2" Content="Browse" Command="{Binding BrowseOutputCommand}"
                      Appearance="Secondary" Margin="8,0,0,0" VerticalAlignment="Center"/>
 
-          <TextBlock Grid.Row="2" Text="Backup Folder" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
-          <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BackupFolder, UpdateSourceTrigger=LostFocus}"
+          <TextBlock Grid.Row="2" Text="ECJ Template" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
+          <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding EcjTemplatePath, UpdateSourceTrigger=LostFocus}"
+                   Style="{StaticResource PathTextBoxStyle}" Margin="8,4"
+                   ToolTip="{Binding EcjTemplatePath}"/>
+          <ui:Button Grid.Row="2" Grid.Column="2" Content="Browse" Command="{Binding BrowseEcjTemplateCommand}"
+                     Appearance="Secondary" Margin="8,0,0,0" VerticalAlignment="Center"/>
+
+          <TextBlock Grid.Row="3" Text="ECJ Output" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
+          <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding EcjOutputFolder, UpdateSourceTrigger=LostFocus}"
+                   Style="{StaticResource PathTextBoxStyle}" Margin="8,4"
+                   ToolTip="{Binding EcjOutputFolder}"/>
+          <ui:Button Grid.Row="3" Grid.Column="2" Content="Browse" Command="{Binding BrowseEcjOutputCommand}"
+                     Appearance="Secondary" Margin="8,0,0,0" VerticalAlignment="Center"/>
+
+          <TextBlock Grid.Row="4" Text="Backup Folder" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
+          <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding BackupFolder, UpdateSourceTrigger=LostFocus}"
                    Style="{StaticResource PathTextBoxStyle}" Margin="8,4"
                    ToolTip="{Binding BackupFolder}"/>
-          <ui:Button Grid.Row="2" Grid.Column="2" Content="Browse" Command="{Binding BrowseBackupCommand}"
+          <ui:Button Grid.Row="4" Grid.Column="2" Content="Browse" Command="{Binding BrowseBackupCommand}"
                      Appearance="Secondary" Margin="8,0,0,0" VerticalAlignment="Center"/>
 
-          <TextBlock Grid.Row="3" Text="Database" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
-          <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding DatabasePath}" IsReadOnly="True"
+          <TextBlock Grid.Row="5" Text="Database" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
+          <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding DatabasePath}" IsReadOnly="True"
                    Style="{StaticResource PathTextBoxStyle}" Margin="8,4"
                    ToolTip="{Binding DatabasePath}"/>
-          <ui:Button Grid.Row="3" Grid.Column="2" Content="Backup Now" Command="{Binding BackupNowCommand}"
+          <ui:Button Grid.Row="5" Grid.Column="2" Content="Backup Now" Command="{Binding BackupNowCommand}"
                      Appearance="Secondary" Margin="8,0,0,0" VerticalAlignment="Center"/>
 
-          <TextBlock Grid.Row="4" Text="Default Currency" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"
+          <TextBlock Grid.Row="6" Text="Default Currency" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0"
                      ToolTip="Used when starting a new invoice. Each invoice can pick a different currency."/>
-          <ComboBox Grid.Row="4" Grid.Column="1"
+          <ComboBox Grid.Row="6" Grid.Column="1"
                     ItemsSource="{Binding Currencies}"
                     Text="{Binding Currency, UpdateSourceTrigger=PropertyChanged}"
                     IsEditable="True"

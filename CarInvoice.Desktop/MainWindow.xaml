@@ -92,6 +92,13 @@
                          Command="{Binding NavigateCommand}" CommandParameter="Create"/>
             </Border>
             <Border Style="{StaticResource FrostChromeStyle}" Margin="0,0,0,6">
+              <ui:Button Content="Export Certificate" Icon="{ui:SymbolIcon Certificate24}"
+                         Appearance="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                         Foreground="{StaticResource SidebarTextBrush}"
+                         FontFamily="{StaticResource BodyFont}"
+                         Command="{Binding NavigateCommand}" CommandParameter="Ecj"/>
+            </Border>
+            <Border Style="{StaticResource FrostChromeStyle}" Margin="0,0,0,6">
               <ui:Button Content="Vehicles &amp; History" Icon="{ui:SymbolIcon VehicleCar24}"
                          Appearance="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                          Foreground="{StaticResource SidebarTextBrush}"
@@ -121,6 +128,9 @@
           <ContentControl.Resources>
             <DataTemplate DataType="{x:Type vm:CreateInvoiceViewModel}">
               <views:CreateInvoiceView/>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:EcjViewModel}">
+              <views:EcjView/>
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:VehiclesViewModel}">
               <views:VehiclesView/>
