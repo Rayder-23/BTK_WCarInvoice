@@ -52,3 +52,7 @@ ECJ/
 Installer/output/
 Installer/prereqs/
 Installer/publish/
+
+## Local ad-hoc probe / smoke scripts (not part of the product)
+Scripts/ecj_qr_probe/
+Scripts/ecj_rapid_smoke/
