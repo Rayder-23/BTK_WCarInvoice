@@ -1,0 +1,923 @@
+{
+  "defaultNote": "[TOYAMA] Export-scheduled notification. The owner who filed this export-scheduled notification must return this certificate to the nearest Transport Branch within 15 days after its validity expires if the vehicle has not been exported.",
+  "defaultAuthorityLine": "Director-General of the District Transport Bureau or Director-General of the Transport Branch of the District Transport Bureau, Ministry of Land, Infrastructure, Transport and Tourism, Japan",
+  "defaultTransportBranchDirector": "Director-General of the Transport Branch of the District Transport Bureau, Ministry of Land, Infrastructure, Transport and Tourism, Japan",
+  "noteBranchPrefixes": {
+    "富山": "[TOYAMA]",
+    "Toyama": "[TOYAMA]",
+    "大阪": "[OSAKA]",
+    "愛媛": "[EHIME]",
+    "三重": "[MIE]",
+    "静岡": "[SHIZUOKA]",
+    "岡山": "[OKAYAMA]",
+    "倉敷": "[OKAYAMA]"
+  },
+  "terms": [
+    [
+      "普通",
+      "Regular"
+    ],
+    [
+      "小型",
+      "Small"
+    ],
+    [
+      "軽自動車",
+      "Kei"
+    ],
+    [
+      "大型",
+      "Large"
+    ],
+    [
+      "乗用",
+      "Passenger"
+    ],
+    [
+      "貨物",
+      "Cargo"
+    ],
+    [
+      "乗合",
+      "Bus"
+    ],
+    [
+      "特種",
+      "Special"
+    ],
+    [
+      "自家用",
+      "Private"
+    ],
+    [
+      "事業用",
+      "Commercial"
+    ],
+    [
+      "ステーションワゴン",
+      "Station wagon"
+    ],
+    [
+      "箱型",
+      "Box"
+    ],
+    [
+      "幌型",
+      "Convertible"
+    ],
+    [
+      "ハッチバック",
+      "Hatchback"
+    ],
+    [
+      "セダン",
+      "Sedan"
+    ],
+    [
+      "クーペ",
+      "Coupe"
+    ],
+    [
+      "バン",
+      "Van"
+    ],
+    [
+      "トラック",
+      "Truck"
+    ],
+    [
+      "ミニバン",
+      "Minivan"
+    ],
+    [
+      "ガソリン",
+      "Petrol"
+    ],
+    [
+      "軽油",
+      "Diesel"
+    ],
+    [
+      "ディーゼル",
+      "Diesel"
+    ],
+    [
+      "電気",
+      "Electric"
+    ],
+    [
+      "ハイブリッド",
+      "Hybrid"
+    ],
+    [
+      "LPG",
+      "LPG"
+    ],
+    [
+      "CNG",
+      "CNG"
+    ],
+    [
+      "トヨタ",
+      "TOYOTA"
+    ],
+    [
+      "スバル",
+      "Subaru"
+    ],
+    [
+      "ホンダ",
+      "Honda"
+    ],
+    [
+      "日産",
+      "Nissan"
+    ],
+    [
+      "マツダ",
+      "Mazda"
+    ],
+    [
+      "スズキ",
+      "Suzuki"
+    ],
+    [
+      "ダイハツ",
+      "Daihatsu"
+    ],
+    [
+      "三菱",
+      "Mitsubishi"
+    ],
+    [
+      "いすゞ",
+      "Isuzu"
+    ],
+    [
+      "レクサス",
+      "Lexus"
+    ],
+    [
+      "株式会社",
+      "Co., Ltd."
+    ],
+    [
+      "有限会社",
+      "Ltd."
+    ],
+    [
+      "合同会社",
+      "LLC"
+    ],
+    [
+      "北海道",
+      "Hokkaido"
+    ],
+    [
+      "青森県",
+      "Aomori"
+    ],
+    [
+      "岩手県",
+      "Iwate"
+    ],
+    [
+      "宮城県",
+      "Miyagi"
+    ],
+    [
+      "秋田県",
+      "Akita"
+    ],
+    [
+      "山形県",
+      "Yamagata"
+    ],
+    [
+      "福島県",
+      "Fukushima"
+    ],
+    [
+      "茨城県",
+      "Ibaraki"
+    ],
+    [
+      "栃木県",
+      "Tochigi"
+    ],
+    [
+      "群馬県",
+      "Gunma"
+    ],
+    [
+      "埼玉県",
+      "Saitama"
+    ],
+    [
+      "千葉県",
+      "Chiba"
+    ],
+    [
+      "東京都",
+      "Tokyo"
+    ],
+    [
+      "神奈川県",
+      "Kanagawa"
+    ],
+    [
+      "新潟県",
+      "Niigata"
+    ],
+    [
+      "富山県",
+      "Toyama"
+    ],
+    [
+      "石川県",
+      "Ishikawa"
+    ],
+    [
+      "福井県",
+      "Fukui"
+    ],
+    [
+      "山梨県",
+      "Yamanashi"
+    ],
+    [
+      "長野県",
+      "Nagano"
+    ],
+    [
+      "岐阜県",
+      "Gifu"
+    ],
+    [
+      "静岡県",
+      "Shizuoka"
+    ],
+    [
+      "愛知県",
+      "Aichi"
+    ],
+    [
+      "三重県",
+      "Mie"
+    ],
+    [
+      "滋賀県",
+      "Shiga"
+    ],
+    [
+      "京都府",
+      "Kyoto"
+    ],
+    [
+      "大阪府",
+      "Osaka"
+    ],
+    [
+      "兵庫県",
+      "Hyogo"
+    ],
+    [
+      "奈良県",
+      "Nara"
+    ],
+    [
+      "和歌山県",
+      "Wakayama"
+    ],
+    [
+      "鳥取県",
+      "Tottori"
+    ],
+    [
+      "島根県",
+      "Shimane"
+    ],
+    [
+      "岡山県",
+      "Okayama"
+    ],
+    [
+      "広島県",
+      "Hiroshima"
+    ],
+    [
+      "山口県",
+      "Yamaguchi"
+    ],
+    [
+      "徳島県",
+      "Tokushima"
+    ],
+    [
+      "香川県",
+      "Kagawa"
+    ],
+    [
+      "愛媛県",
+      "Ehime"
+    ],
+    [
+      "高知県",
+      "Kochi"
+    ],
+    [
+      "福岡県",
+      "Fukuoka"
+    ],
+    [
+      "佐賀県",
+      "Saga"
+    ],
+    [
+      "長崎県",
+      "Nagasaki"
+    ],
+    [
+      "熊本県",
+      "Kumamoto"
+    ],
+    [
+      "大分県",
+      "Oita"
+    ],
+    [
+      "宮崎県",
+      "Miyazaki"
+    ],
+    [
+      "鹿児島県",
+      "Kagoshima"
+    ],
+    [
+      "沖縄県",
+      "Okinawa"
+    ]
+  ],
+  "makersByCode": {
+    "194": "TOYOTA",
+    "296": "Honda",
+    "133": "Subaru",
+    "105": "Nissan",
+    "130": "Mazda",
+    "120": "Suzuki",
+    "160": "Daihatsu",
+    "170": "Mitsubishi"
+  },
+  "localities": {
+    "倉敷": "Kurashiki",
+    "尾張小牧": "Owari komaki",
+    "名古屋": "Nagoya",
+    "富山": "Toyama",
+    "射水": "Imizu",
+    "浜松": "Hamamatsu",
+    "三重": "Mie",
+    "松阪": "Matsusaka",
+    "なにわ": "Naniwa",
+    "大阪": "Osaka",
+    "住之江": "Suminoe",
+    "愛媛": "Ehime",
+    "松山": "Matsuyama",
+    "東温": "Toon",
+    "湖西": "Kosai",
+    "東京": "Tokyo",
+    "神戸": "Kobe",
+    "福岡": "Fukuoka",
+    "岡山": "Okayama",
+    "熊本": "Kumamoto",
+    "品川": "Shinagawa",
+    "足立": "Adachi"
+  },
+  "places": {
+    "鷲津": "Washizu",
+    "南港北": "Nankokita",
+    "中央": "Chuo",
+    "志津川": "Shizukawa",
+    "中島": "Nakashima",
+    "札幌": "Sapporo",
+    "仙台": "Sendai",
+    "さいたま": "Saitama",
+    "千葉": "Chiba",
+    "横浜": "Yokohama",
+    "川崎": "Kawasaki",
+    "相模原": "Sagamihara",
+    "新潟": "Niigata",
+    "静岡": "Shizuoka",
+    "浜松": "Hamamatsu",
+    "名古屋": "Nagoya",
+    "京都": "Kyoto",
+    "大阪": "Osaka",
+    "堺": "Sakai",
+    "神戸": "Kobe",
+    "岡山": "Okayama",
+    "広島": "Hiroshima",
+    "北九州": "Kitakyushu",
+    "福岡": "Fukuoka",
+    "熊本": "Kumamoto",
+    "豊田": "Toyota",
+    "豊橋": "Toyohashi",
+    "岡崎": "Okazaki",
+    "一宮": "Ichinomiya",
+    "四日市": "Yokkaichi",
+    "松阪": "Matsusaka",
+    "津": "Tsu",
+    "鈴鹿": "Suzuka",
+    "金沢": "Kanazawa",
+    "富山": "Toyama",
+    "射水": "Imizu",
+    "高岡": "Takaoka",
+    "長野": "Nagano",
+    "松本": "Matsumoto",
+    "宇都宮": "Utsunomiya",
+    "前橋": "Maebashi",
+    "高崎": "Takasaki",
+    "水戸": "Mito",
+    "つくば": "Tsukuba",
+    "船橋": "Funabashi",
+    "柏": "Kashiwa",
+    "八王子": "Hachioji",
+    "町田": "Machida",
+    "府中": "Fuchu",
+    "新宿": "Shinjuku",
+    "渋谷": "Shibuya",
+    "港": "Minato",
+    "品川": "Shinagawa",
+    "世田谷": "Setagaya",
+    "大田": "Ota",
+    "足立": "Adachi",
+    "江東": "Koto",
+    "練馬": "Nerima",
+    "板橋": "Itabashi",
+    "杉並": "Suginami",
+    "北": "Kita",
+    "南": "Minami",
+    "東": "Higashi",
+    "西": "Nishi",
+    "住之江": "Suminoe",
+    "松山": "Matsuyama",
+    "東温": "Toon",
+    "今治": "Imabari",
+    "新居浜": "Niihama",
+    "高松": "Takamatsu",
+    "高知": "Kochi",
+    "徳島": "Tokushima",
+    "姫路": "Himeji",
+    "尼崎": "Amagasaki",
+    "西宮": "Nishinomiya",
+    "奈良": "Nara",
+    "和歌山": "Wakayama",
+    "大津": "Otsu",
+    "岐阜": "Gifu",
+    "沼津": "Numazu",
+    "富士": "Fuji",
+    "湖西": "Kosai",
+    "倉敷": "Kurashiki",
+    "福山": "Fukuyama",
+    "下関": "Shimonoseki",
+    "長崎": "Nagasaki",
+    "佐世保": "Sasebo",
+    "大分": "Oita",
+    "宮崎": "Miyazaki",
+    "鹿児島": "Kagoshima",
+    "那覇": "Naha",
+    "盛岡": "Morioka",
+    "秋田": "Akita",
+    "山形": "Yamagata",
+    "郡山": "Koriyama",
+    "いわき": "Iwaki",
+    "青森": "Aomori",
+    "函館": "Hakodate",
+    "旭川": "Asahikawa",
+    "大塚": "Otsuka",
+    "津幡江": "Tsubatae",
+    "西新宿": "Nishi-Shinjuku",
+    "小倉北": "Kokurakita",
+    "小倉南": "Kokuraminami",
+    "元町": "Motomachi",
+    "本町": "Honmachi"
+  },
+  "companySuffixRules": [
+    {
+      "prefix": "株式会社",
+      "englishSuffix": "Co., Ltd."
+    },
+    {
+      "prefix": "有限会社",
+      "englishSuffix": "Ltd."
+    },
+    {
+      "prefix": "合同会社",
+      "englishSuffix": "LLC"
+    },
+    {
+      "prefix": "合資会社",
+      "englishSuffix": "Limited Partnership"
+    },
+    {
+      "prefix": "合名会社",
+      "englishSuffix": "General Partnership"
+    },
+    {
+      "prefix": "(株)",
+      "englishSuffix": "Co., Ltd."
+    },
+    {
+      "prefix": "（株）",
+      "englishSuffix": "Co., Ltd."
+    },
+    {
+      "prefix": "㈱",
+      "englishSuffix": "Co., Ltd."
+    },
+    {
+      "prefix": "(有)",
+      "englishSuffix": "Ltd."
+    },
+    {
+      "prefix": "（有）",
+      "englishSuffix": "Ltd."
+    },
+    {
+      "prefix": "㈲",
+      "englishSuffix": "Ltd."
+    }
+  ],
+  "plateOffices": {
+    "札幌": "Sapporo",
+    "函館": "Hakodate",
+    "旭川": "Asahikawa",
+    "室蘭": "Muroran",
+    "苫小牧": "Tomakomai",
+    "釧路": "Kushiro",
+    "知床": "Shiretoko",
+    "帯広": "Obihiro",
+    "北見": "Kitami",
+    "青森": "Aomori",
+    "八戸": "Hachinohe",
+    "弘前": "Hirosaki",
+    "岩手": "Iwate",
+    "盛岡": "Morioka",
+    "平泉": "Hiraizumi",
+    "宮城": "Miyagi",
+    "仙台": "Sendai",
+    "秋田": "Akita",
+    "山形": "Yamagata",
+    "庄内": "Shonai",
+    "福島": "Fukushima",
+    "会津": "Aizu",
+    "郡山": "Koriyama",
+    "白河": "Shirakawa",
+    "いわき": "Iwaki",
+    "水戸": "Mito",
+    "土浦": "Tsuchiura",
+    "つくば": "Tsukuba",
+    "宇都宮": "Utsunomiya",
+    "那須": "Nasu",
+    "とちぎ": "Tochigi",
+    "群馬": "Gunma",
+    "前橋": "Maebashi",
+    "高崎": "Takasaki",
+    "大宮": "Omiya",
+    "川口": "Kawaguchi",
+    "所沢": "Tokorozawa",
+    "川越": "Kawagoe",
+    "熊谷": "Kumagaya",
+    "春日部": "Kasukabe",
+    "越谷": "Koshigaya",
+    "千葉": "Chiba",
+    "成田": "Narita",
+    "習志野": "Narashino",
+    "市川": "Ichikawa",
+    "船橋": "Funabashi",
+    "袖ヶ浦": "Sodegaura",
+    "市原": "Ichihara",
+    "野田": "Noda",
+    "柏": "Kashiwa",
+    "松戸": "Matsudo",
+    "品川": "Shinagawa",
+    "世田谷": "Setagaya",
+    "練馬": "Nerima",
+    "杉並": "Suginami",
+    "板橋": "Itabashi",
+    "足立": "Adachi",
+    "江東": "Koto",
+    "葛飾": "Katsushika",
+    "江戸川": "Edogawa",
+    "中野": "Nakano",
+    "八王子": "Hachioji",
+    "多摩": "Tama",
+    "府中": "Fuchu",
+    "横浜": "Yokohama",
+    "川崎": "Kawasaki",
+    "湘南": "Shonan",
+    "相模": "Sagami",
+    "山梨": "Yamanashi",
+    "富士山": "Fujisan",
+    "新潟": "Niigata",
+    "長岡": "Nagaoka",
+    "上越": "Joetsu",
+    "富山": "Toyama",
+    "石川": "Ishikawa",
+    "金沢": "Kanazawa",
+    "福井": "Fukui",
+    "長野": "Nagano",
+    "松本": "Matsumoto",
+    "諏訪": "Suwa",
+    "安曇野": "Azumino",
+    "岐阜": "Gifu",
+    "飛騨": "Hida",
+    "静岡": "Shizuoka",
+    "浜松": "Hamamatsu",
+    "沼津": "Numazu",
+    "伊豆": "Izu",
+    "名古屋": "Nagoya",
+    "豊橋": "Toyohashi",
+    "三河": "Mikawa",
+    "岡崎": "Okazaki",
+    "豊田": "Toyota",
+    "尾張小牧": "Owari-Komaki",
+    "一宮": "Ichinomiya",
+    "春日井": "Kasugai",
+    "三重": "Mie",
+    "鈴鹿": "Suzuka",
+    "四日市": "Yokkaichi",
+    "伊勢志摩": "Ise-Shima",
+    "滋賀": "Shiga",
+    "京都": "Kyoto",
+    "なにわ": "Naniwa",
+    "大阪": "Osaka",
+    "和泉": "Izumi",
+    "堺": "Sakai",
+    "奈良": "Nara",
+    "飛鳥": "Asuka",
+    "和歌山": "Wakayama",
+    "神戸": "Kobe",
+    "姫路": "Himeji",
+    "鳥取": "Tottori",
+    "島根": "Shimane",
+    "出雲": "Izumo",
+    "岡山": "Okayama",
+    "倉敷": "Kurashiki",
+    "広島": "Hiroshima",
+    "福山": "Fukuyama",
+    "山口": "Yamaguchi",
+    "下関": "Shimonoseki",
+    "徳島": "Tokushima",
+    "香川": "Kagawa",
+    "高松": "Takamatsu",
+    "愛媛": "Ehime",
+    "高知": "Kochi",
+    "福岡": "Fukuoka",
+    "北九州": "Kitakyushu",
+    "久留米": "Kurume",
+    "筑豊": "Chikuho",
+    "佐賀": "Saga",
+    "長崎": "Nagasaki",
+    "佐世保": "Sasebo",
+    "熊本": "Kumamoto",
+    "大分": "Oita",
+    "宮崎": "Miyazaki",
+    "鹿児島": "Kagoshima",
+    "奄美": "Amami",
+    "沖縄": "Okinawa",
+    "上野": "Ueno",
+    "城北": "Johoku",
+    "日光": "Nikko"
+  },
+  "engineCodes": [
+    "LEB-H1",
+    "LEB",
+    "LDA",
+    "LDA-MF6",
+    "L15B",
+    "L13B",
+    "L12B",
+    "L15A",
+    "L13A",
+    "LFA",
+    "LEA",
+    "R18A",
+    "R20A",
+    "K20A",
+    "K24A",
+    "K24W",
+    "J35A",
+    "S07A",
+    "S07B",
+    "P07A",
+    "3ZR",
+    "2ZR",
+    "1ZR",
+    "2ZR-FXE",
+    "2ZR-FAE",
+    "3ZR-FAE",
+    "1NZ",
+    "1NZ-FXE",
+    "2NZ",
+    "1NR",
+    "2NR",
+    "1KR",
+    "2SZ",
+    "1SZ",
+    "2AR",
+    "1AR",
+    "2AZ",
+    "1AZ",
+    "2GR",
+    "3GR",
+    "4GR",
+    "1GR",
+    "2TR",
+    "1TR",
+    "1KD",
+    "2KD",
+    "1GD",
+    "2GD",
+    "1HD",
+    "1HZ",
+    "1ZZ",
+    "3ZZ",
+    "A25A",
+    "M20A",
+    "M15A",
+    "2UR",
+    "3UR",
+    "1UR",
+    "8AR",
+    "FB20",
+    "FB16",
+    "FB25",
+    "FA20",
+    "FA24",
+    "EJ20",
+    "EJ25",
+    "EJ15",
+    "EZ30",
+    "EZ36",
+    "CB18",
+    "CB16",
+    "HR15",
+    "HR12",
+    "HR16",
+    "HR13",
+    "MR20",
+    "MR18",
+    "QR25",
+    "QR20",
+    "VQ25",
+    "VQ35",
+    "VQ37",
+    "VR38",
+    "KR15",
+    "KR20",
+    "YD25",
+    "ZD30",
+    "TD27",
+    "HRA2",
+    "EM57",
+    "EM47",
+    "PE",
+    "SH",
+    "P5",
+    "ZJ",
+    "ZY",
+    "PY",
+    "L3",
+    "LF",
+    "L5",
+    "PE-VPS",
+    "SH-VPTS",
+    "P5-VPS",
+    "K6A",
+    "R06A",
+    "R06D",
+    "K12C",
+    "K12B",
+    "K10C",
+    "K14C",
+    "K15B",
+    "M13A",
+    "M15A",
+    "M16A",
+    "J20A",
+    "J24B",
+    "D13A",
+    "KF",
+    "KF-VE",
+    "KF-DET",
+    "1KR-FE",
+    "1KR-VET",
+    "EF",
+    "EF-VE",
+    "3SZ",
+    "K3",
+    "4N13",
+    "4N14",
+    "4B11",
+    "4B12",
+    "4J10",
+    "4J11",
+    "4J12",
+    "4G63",
+    "4G15",
+    "3B20",
+    "3A90",
+    "3A92",
+    "6B31",
+    "4JJ1",
+    "4HK1",
+    "6HK1",
+    "N04C",
+    "J05E",
+    "J08E"
+  ],
+  "companyTokens": {
+    "トヨタ": "Toyota",
+    "ホンダ": "Honda",
+    "日産": "Nissan",
+    "ニッサン": "Nissan",
+    "スバル": "Subaru",
+    "マツダ": "Mazda",
+    "スズキ": "Suzuki",
+    "ダイハツ": "Daihatsu",
+    "三菱": "Mitsubishi",
+    "レクサス": "Lexus",
+    "いすゞ": "Isuzu",
+    "日野": "Hino",
+    "カローラ": "Corolla",
+    "ネッツ": "Netz",
+    "トヨペット": "Toyopet",
+    "プリンス": "Prince",
+    "カーズ": "Cars",
+    "カー": "Car",
+    "モータース": "Motors",
+    "モーターズ": "Motors",
+    "モーター": "Motor",
+    "オート": "Auto",
+    "オートモービル": "Automobile",
+    "自動車": "Jidosha",
+    "工業": "Kogyo",
+    "商事": "Shoji",
+    "商会": "Shokai",
+    "産業": "Sangyo",
+    "興業": "Kogyo",
+    "販売": "Hanbai",
+    "運輸": "Unyu",
+    "運送": "Unso",
+    "物流": "Butsuryu",
+    "建設": "Kensetsu",
+    "リース": "Lease",
+    "レンタカー": "Rent-a-Car",
+    "ファイナンス": "Finance",
+    "クレジット": "Credit",
+    "サービス": "Service",
+    "ジャパン": "Japan",
+    "グループ": "Group",
+    "ホールディングス": "Holdings",
+    "コーポレーション": "Corporation",
+    "インターナショナル": "International",
+    "トレーディング": "Trading",
+    "エンタープライズ": "Enterprise",
+    "中古車": "Used Car",
+    "整備": "Seibi",
+    "鈑金": "Bankin",
+    "板金": "Bankin",
+    "販売店": "Dealer",
+    "はなまる": "Hanamaru",
+    "山陽": "Sanyo",
+    "中央": "Chuo",
+    "東海": "Tokai",
+    "関東": "Kanto",
+    "関西": "Kansai",
+    "九州": "Kyushu",
+    "四国": "Shikoku",
+    "中国": "Chugoku",
+    "北海道": "Hokkaido",
+    "東北": "Tohoku",
+    "北陸": "Hokuriku",
+    "近畿": "Kinki",
+    "西日本": "Nishi-Nihon",
+    "東日本": "Higashi-Nihon",
+    "日本": "Nihon",
+    "エム・ディー・ケイ": "M.D.K",
+    "オリックス": "ORIX",
+    "住友": "Sumitomo",
+    "三井": "Mitsui",
+    "伊藤忠": "Itochu",
+    "丸紅": "Marubeni",
+    "ニコニコ": "Niko Niko",
+    "トヨタカローラ": "Toyota Corolla",
+    "ホンダカーズ": "Honda Cars",
+    "ネッツトヨタ": "Netz Toyota",
+    "トヨタモビリティ": "Toyota Mobility",
+    "トヨタレンタリース": "Toyota Rent-a-Lease",
+    "日産プリンス": "Nissan Prince",
+    "日産サティオ": "Nissan Satio",
+    "スズキ自販": "Suzuki Jihan",
+    "ダイハツ工業": "Daihatsu Kogyo"
+  }
+}

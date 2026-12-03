@@ -183,5 +183,24 @@ public static class SeedData
         new() { JapaneseTerm = "排気量", EnglishTranslation = "Engine Displacement", Category = "Grade/Spec" },
         new() { JapaneseTerm = "グレード", EnglishTranslation = "Grade", Category = "Grade/Spec" },
         new() { JapaneseTerm = "評価点", EnglishTranslation = "Auction Grade", Category = "Grade/Spec" },
+
+        // ECJ / Export Certificate
+        new() { JapaneseTerm = "普通", EnglishTranslation = "Regular", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "小型", EnglishTranslation = "Small", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "乗用", EnglishTranslation = "Passenger", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "自家用", EnglishTranslation = "Private", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "事業用", EnglishTranslation = "Commercial", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "ステーションワゴン", EnglishTranslation = "Station Wagon", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "スバル", EnglishTranslation = "Subaru", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "トヨタ", EnglishTranslation = "TOYOTA", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "株式会社", EnglishTranslation = "Co., Ltd.", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "有限会社", EnglishTranslation = "Ltd.", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "山陽工業株式会社", EnglishTranslation = "Sanyo Kogyo Co., Ltd.", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "岡山県", EnglishTranslation = "Okayama Prefecture", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "倉敷市", EnglishTranslation = "Kurashiki-shi", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "愛知県", EnglishTranslation = "Aichi Prefecture", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "熊本県", EnglishTranslation = "Kumamoto Prefecture", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "富山県", EnglishTranslation = "Toyama Prefecture", Category = "ECJ/Certificate" },
+        new() { JapaneseTerm = "輸出予定届出証明書", EnglishTranslation = "Export Certificate", Category = "ECJ/Certificate" },
     };
 }

@@ -117,6 +117,36 @@ public interface IWordInvoiceGeneratorService
     Task<string> GenerateAsync(InvoiceGenerationRequest request, string templatePath, string outputDirectory, bool openAfter = false, CancellationToken ct = default);
 }
 
+/// <summary>Translates a parsed Japanese ECJ certificate into English field values.</summary>
+public interface IEcjCertificateTranslator
+{
+    Task<EcjCertificate> TranslateAsync(EcjCertificate source, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Optional offline ML free-text translator (ONNX model pack under LocalAppData).
+/// When unavailable, ECJ translation falls back to glossary / code tables only.
+/// </summary>
+public interface IEcjFreeTextTranslator
+{
+    bool IsAvailable { get; }
+    Task<string> TranslateAsync(string japaneseText, CancellationToken ct = default);
+}
+
+/// <summary>Orchestrates PDF/image → OCR text → parse → translate for Export Certificates.</summary>
+public interface IEcjCertificateService
+{
+    Task<EcjCertificate> ProcessOcrTextAsync(string ocrText, CancellationToken ct = default);
+    Task<EcjCertificate> ProcessPdfAsync(string pdfPath, CancellationToken ct = default);
+}
+
+/// <summary>Generates English Export Certificate .docx files from a MiniWord template.</summary>
+public interface IEcjCertificateGeneratorService
+{
+    string EnsureDefaultTemplate(string templatesDirectory);
+    Task<string> GenerateAsync(EcjCertificate certificate, string templatePath, string outputDirectory, bool openAfter = false, CancellationToken ct = default);
+}
+
 /// <summary>Application path / preference settings.</summary>
 public interface IAppSettingsService
 {
@@ -125,6 +155,13 @@ public interface IAppSettingsService
     string OutputFolder { get; set; }
     string BackupFolder { get; set; }
     string Currency { get; set; }
+
+    /// <summary>MiniWord ECJ certificate template path.</summary>
+    string EcjTemplatePath { get; set; }
+
+    /// <summary>Folder for generated English ECJ .docx files.</summary>
+    string EcjOutputFolder { get; set; }
+
     Task LoadAsync(CancellationToken ct = default);
     Task SaveAsync(CancellationToken ct = default);
 }

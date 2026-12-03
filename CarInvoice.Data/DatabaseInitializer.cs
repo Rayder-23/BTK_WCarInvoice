@@ -87,6 +87,22 @@ public static class DatabaseInitializer
             await db.JapaneseTermGlossary.AddRangeAsync(SeedData.GlossaryTerms, ct);
             await db.SaveChangesAsync(ct);
         }
+        else
+        {
+            // Patch ECJ certificate terms for databases seeded before the ECJ module.
+            var existing = await db.JapaneseTermGlossary
+                .Select(g => g.JapaneseTerm)
+                .ToListAsync(ct);
+            var existingSet = existing.ToHashSet(StringComparer.Ordinal);
+            var missing = SeedData.GlossaryTerms
+                .Where(t => t.Category == "ECJ/Certificate" && !existingSet.Contains(t.JapaneseTerm))
+                .ToList();
+            if (missing.Count > 0)
+            {
+                await db.JapaneseTermGlossary.AddRangeAsync(missing, ct);
+                await db.SaveChangesAsync(ct);
+            }
+        }
 
         if (!await db.BankProfiles.AnyAsync(ct))
         {
