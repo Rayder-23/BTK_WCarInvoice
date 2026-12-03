@@ -4,11 +4,11 @@
 
 # CarInvoice
 
-Offline-first **.NET 8** Windows desktop app for second-hand / JDM **export invoice** generation (MDK-style). Built for Bahria Town / export-desk workflows: pull vehicle details from Outlook or auction sheets, normalize chassis plates, translate Japanese auction terms locally, verify key fields, and generate Word invoices without a live server.
+Offline-first **.NET 8** Windows desktop app for second-hand / JDM **export invoice** generation (MDK-style). Built for Bahria Town / export-desk workflows: pull vehicle details from pasted emails, saved `.msg`/`.eml` files, or auction sheets, normalize chassis plates, translate Japanese auction terms locally, verify key fields, and generate Word invoices without a live server.
 
 ## Features
 
-- **Create Invoice** — Classic Outlook inbox, drop `.msg` / `.eml`, paste email text, Excel stock rows, or manual entry
+- **Create Invoice** — paste email text (works with any mail client or webmail), import / drag-and-drop `.msg` / `.eml`, Excel stock rows, or manual entry. **Email Invoice** opens a `mailto:` draft in your default mail client and selects the invoice file in Explorer. No Outlook / COM dependency
 - **Chassis parsing** — messy plates like `DBA-NZE161-7048291` → code + number; multi-model lookup when one code maps to several cars; duplicate-chassis alerts
 - **Pre-generate verification** — confirm color, year, odometer, and price/currency before writing the Word doc
 - **Per-invoice currency** — pick USD, PKR, JPY, EUR, … (or type a code); amount is what you enter — **no FX conversion**
@@ -18,13 +18,12 @@ Offline-first **.NET 8** Windows desktop app for second-hand / JDM **export invo
 - **Word invoices** — MiniWord tags against a `.docx` template; money tags include the chosen currency code
 - **Excel** — ClosedXML import/export for vehicles, ledger, and Settings dictionaries (chassis / glossary / bank)
 - **Vehicles & Invoices** — searchable local registry and invoice ledger; open generated docs from the success banner
-- **Shaken & Washi UI** — Gofun / Kachi / Ai-iro theme; Consolas paths (Yu Gothic would draw `\` as ¥)
+- **Shaken & Washi UI** — Gofun / Kachi / Ai-iro theme; Segoe UI body/display (no Yu Gothic); Consolas paths
 
 ## Requirements
 
 - Windows 10/11
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- Optional: **Classic Outlook** desktop for live Inbox / draft-with-attachment (late-bound COM; app still runs without Office)
 
 ## Quick start
 
@@ -40,7 +39,7 @@ Or open `CarInvoice.sln` in Visual Studio 2022 and run the **CarInvoice.Desktop*
 
 | Project | Role |
 |---------|------|
-| `CarInvoice.Core` | Entities, DTOs, interfaces, chassis parser, JP translator, Outlook/Excel/Word, dictionary learning |
+| `CarInvoice.Core` | Entities, DTOs, interfaces, chassis parser, JP translator, email (.msg/.eml/paste) / Excel / Word, dictionary learning |
 | `CarInvoice.Data` | EF Core SQLite, migrations, repositories / unit of work, seed data |
 | `CarInvoice.Desktop` | WPF + Wpf.Ui + CommunityToolkit.Mvvm shell and views |
 
@@ -61,7 +60,7 @@ Seeded on first run: **35+** common JDM chassis codes (including multi-model row
 
 ## Create Invoice flow (locked layout)
 
-1. Compact page header + source toolbar (Outlook / paste / drop / Excel / clear)
+1. Compact page header + source toolbar (Paste Email Text / Import .msg·.eml / Excel / clear; drag & drop anywhere)
 2. Chassis plate card (Cascadia Mono) + optional multi-model picker
 3. **Invoice & destination** | **Buyer & consignee** side by side (trade term, currency + price, bank profile)
 4. **Vehicle** full-width card (color, year, odometer, body, fuel, …)
@@ -91,7 +90,7 @@ Visual language and brush/typography rules live in:
 - `CarInvoice.Desktop/Themes/JapaneseTheme.xaml`
 - `.cursor/rules/ui-japanese-theme.mdc` (agent/editor always-apply rule)
 
-Primary buttons use **Ai-iro** (`#2B4C7E`), not the Windows accent color. Paths use `PathFont` / `PathTextBoxStyle` / `PathTextStyle` (Consolas) so backslashes stay readable under Yu Gothic UI.
+Primary buttons use **Ai-iro** (`#2B4C7E`), not the Windows accent color. UI chrome uses Segoe (`BodyFont` / `DisplayFont`); paths use `PathFont` / `PathTextBoxStyle` / `PathTextStyle` / `PathToolTipStyle` (Consolas).
 
 ## License
 
