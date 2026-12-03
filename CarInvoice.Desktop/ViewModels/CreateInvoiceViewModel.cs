@@ -6,7 +6,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CarInvoice.Core.DTOs;
 using CarInvoice.Core.Entities;
-using CarInvoice.Core.Enums;
 using CarInvoice.Core.Interfaces;
 using CarInvoice.Desktop.Services;
 using CarInvoice.Desktop.Views;
@@ -19,11 +18,11 @@ public partial class CreateInvoiceViewModel : ViewModelBase
     private readonly IUnitOfWork _uow;
     private readonly IChassisParserService _chassisParser;
     private readonly IJapaneseTranslationService _translator;
-    private readonly IOutlookIngestionService _outlook;
+    private readonly IEmailIngestionService _emailIngestion;
     private readonly IExcelService _excel;
     private readonly IWordInvoiceGeneratorService _word;
     private readonly IAppSettingsService _settings;
-    private readonly OutlookDraftService _outlookDraft;
+    private readonly MailDraftService _mailDraft;
     private readonly IDictionaryLearningService _dictionaryLearning;
     private bool _suppressConsigneeMirror;
     private bool _suppressChassisLookup;
@@ -82,11 +81,6 @@ public partial class CreateInvoiceViewModel : ViewModelBase
     [ObservableProperty] private string? _lastGeneratedPath;
 
     [ObservableProperty] private BankProfile? _selectedBankProfile;
-    [ObservableProperty] private bool _isClassicOutlookReady;
-    [ObservableProperty] private bool _isOfflineOutlookMode = true;
-    [ObservableProperty] private string _outlookStatusLabel = "Offline email mode";
-    [ObservableProperty] private string _outlookStatusToolTip =
-        "New Outlook has no COM inbox sync. Drop a .eml/.msg file or use Paste Email Text.";
 
     [ObservableProperty] private bool _requiresModelSelection;
     [ObservableProperty] private string? _verificationPrompt;
@@ -99,7 +93,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
     [ObservableProperty] private bool _priceFieldWarning;
     [ObservableProperty] private bool _showGenerationActions;
 
-    /// <summary>Windows path with real backslashes — bind with PathTextStyle (not Yu Gothic).</summary>
+    /// <summary>Windows path — bind with PathTextStyle / PathToolTipStyle.</summary>
     public string? LastGeneratedPathDisplay =>
         string.IsNullOrWhiteSpace(LastGeneratedPath)
             ? null
@@ -119,7 +113,6 @@ public partial class CreateInvoiceViewModel : ViewModelBase
     /// <summary>Filled from JapaneseTermGlossary (Color category) — not a hardcoded palette.</summary>
     public ObservableCollection<string> ColorSuggestions { get; } = new();
     public ObservableCollection<BankProfile> BankProfiles { get; } = new();
-    public ObservableCollection<EmailIngestionResult> OutlookMessages { get; } = new();
     public ObservableCollection<ChassisModelOption> ChassisModelOptions { get; } = new();
 
     /// <summary>Backward-compatible alias used by older bindings.</summary>
@@ -133,24 +126,23 @@ public partial class CreateInvoiceViewModel : ViewModelBase
         IUnitOfWork uow,
         IChassisParserService chassisParser,
         IJapaneseTranslationService translator,
-        IOutlookIngestionService outlook,
+        IEmailIngestionService emailIngestion,
         IExcelService excel,
         IWordInvoiceGeneratorService word,
         IAppSettingsService settings,
-        OutlookDraftService outlookDraft,
+        MailDraftService mailDraft,
         IDictionaryLearningService dictionaryLearning)
     {
         _uow = uow;
         _chassisParser = chassisParser;
         _translator = translator;
-        _outlook = outlook;
+        _emailIngestion = emailIngestion;
         _excel = excel;
         _word = word;
         _settings = settings;
-        _outlookDraft = outlookDraft;
+        _mailDraft = mailDraft;
         _dictionaryLearning = dictionaryLearning;
         ApplyDefaultCurrencyFromSettings(force: true);
-        RefreshOutlookStatus();
         _ = RefreshFromDataStoresAsync();
     }
 
@@ -194,36 +186,6 @@ public partial class CreateInvoiceViewModel : ViewModelBase
         // Auction-sheet abbreviation often used in source emails
         if (!existing.Contains("CON"))
             ColorSuggestions.Add("CON");
-    }
-
-    [RelayCommand]
-    private void RefreshOutlookStatus()
-    {
-        try
-        {
-            var status = _outlook.CheckOutlookAvailability();
-            IsClassicOutlookReady = status == OutlookAvailabilityStatus.ClassicOutlookReady;
-            IsOfflineOutlookMode = !IsClassicOutlookReady;
-            if (IsClassicOutlookReady)
-            {
-                OutlookStatusLabel = "Classic Outlook";
-                OutlookStatusToolTip = "Classic Outlook is running. Inbox sync and draft-with-attachment are available.";
-            }
-            else
-            {
-                OutlookStatusLabel = "Offline email mode";
-                OutlookStatusToolTip =
-                    "Classic Outlook is not running (or New Outlook is active). Open Classic Outlook to sync the inbox, " +
-                    "or drop a .eml/.msg / use Paste Email Text. CarInvoice never launches Outlook on its own.";
-            }
-        }
-        catch
-        {
-            IsClassicOutlookReady = false;
-            IsOfflineOutlookMode = true;
-            OutlookStatusLabel = "Offline email mode";
-            OutlookStatusToolTip = _outlook.GetUnavailableMessage();
-        }
     }
 
     partial void OnPriceAmountChanged(decimal value)
@@ -407,43 +369,6 @@ public partial class CreateInvoiceViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task LoadFromOutlookAsync()
-    {
-        try
-        {
-            IsBusy = true;
-            RefreshOutlookStatus();
-            if (!IsClassicOutlookReady)
-            {
-                StatusMessage = _outlook.GetUnavailableMessage();
-                return;
-            }
-
-            StatusMessage = "Connecting to Classic Outlook…";
-            var messages = await _outlook.FetchFromOutlookAsync(maxCount: 15, unreadOnly: false);
-            OutlookMessages.Clear();
-            foreach (var m in messages) OutlookMessages.Add(m);
-            if (messages.Count == 0)
-            {
-                StatusMessage = "No messages found in Inbox.";
-                return;
-            }
-            ApplyExtracted(messages[0].Extracted, messages[0].BodyText);
-            if (!string.IsNullOrWhiteSpace(messages[0].SenderEmail) && string.IsNullOrWhiteSpace(CustomerEmail))
-                CustomerEmail = messages[0].SenderEmail;
-            StatusMessage = $"Loaded {messages.Count} Outlook message(s). Showing first.";
-        }
-        catch (Exception ex)
-        {
-            RefreshOutlookStatus();
-            StatusMessage = ex.Message.Contains("Classic Outlook", StringComparison.OrdinalIgnoreCase)
-                ? ex.Message
-                : $"Outlook unavailable: {ex.Message}. Use Drop .msg/.eml or Paste Email Text.";
-        }
-        finally { IsBusy = false; }
-    }
-
-    [RelayCommand]
     private async Task PasteEmailTextAsync()
     {
         try
@@ -451,7 +376,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
             IsBusy = true;
             if (!Clipboard.ContainsText())
             {
-                StatusMessage = "Clipboard is empty — copy an email body (Ctrl+A / Ctrl+C) first.";
+                StatusMessage = "Clipboard is empty — open the email anywhere (Outlook, Gmail, webmail), select all (Ctrl+A), copy (Ctrl+C), then click Paste Email Text.";
                 return;
             }
 
@@ -462,7 +387,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
                 return;
             }
 
-            var result = await _outlook.ParsePlainTextAsync(text);
+            var result = await _emailIngestion.ParsePlainTextAsync(text);
             ApplyExtracted(result.Extracted, result.BodyText);
             StatusMessage = "Pasted email text parsed — chassis lookup & JP→EN applied.";
         }
@@ -478,7 +403,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
     {
         var dlg = new OpenFileDialog
         {
-            Filter = "Outlook / Email (*.msg;*.eml)|*.msg;*.eml|All files (*.*)|*.*",
+            Filter = "Email files (*.msg;*.eml)|*.msg;*.eml|All files (*.*)|*.*",
             Title = "Select .msg or .eml file"
         };
         if (dlg.ShowDialog() != true) return;
@@ -486,7 +411,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
         try
         {
             IsBusy = true;
-            var result = await _outlook.ParseMessageFileAsync(dlg.FileName);
+            var result = await _emailIngestion.ParseMessageFileAsync(dlg.FileName);
             ApplyExtracted(result.Extracted, result.BodyText);
             if (!string.IsNullOrWhiteSpace(result.SenderEmail) && string.IsNullOrWhiteSpace(CustomerEmail))
                 CustomerEmail = result.SenderEmail;
@@ -801,7 +726,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task CreateOutlookDraftAsync()
+    private async Task CreateEmailDraftAsync()
     {
         try
         {
@@ -813,7 +738,6 @@ public partial class CreateInvoiceViewModel : ViewModelBase
             }
 
             IsBusy = true;
-            RefreshOutlookStatus();
             var subject = $"Invoice {System.IO.Path.GetFileNameWithoutExtension(LastGeneratedPath)} — {Make} {Model}".Trim(' ', '—');
             var summary =
                 $"Dear {CustomerName},\n\n" +
@@ -821,7 +745,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
                 (string.IsNullOrWhiteSpace(ChassisNumber) ? "" : $" (chassis {ChassisCode}-{ChassisNumber})") +
                 $".\nTotal: {TotalAmount:N0} {Currency}.\n\nRegards";
 
-            var outcome = _outlookDraft.CreateDraftOrFallback(
+            var outcome = _mailDraft.OpenMailDraft(
                 CustomerEmail,
                 subject,
                 summary,
@@ -849,7 +773,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
             var ext = System.IO.Path.GetExtension(filePath).ToLowerInvariant();
             if (ext is ".msg" or ".eml")
             {
-                var result = await _outlook.ParseMessageFileAsync(filePath);
+                var result = await _emailIngestion.ParseMessageFileAsync(filePath);
                 ApplyExtracted(result.Extracted, result.BodyText);
                 if (!string.IsNullOrWhiteSpace(result.SenderEmail) && string.IsNullOrWhiteSpace(CustomerEmail))
                     CustomerEmail = result.SenderEmail;

@@ -22,45 +22,22 @@
       <DockPanel LastChildFill="True">
         <TextBlock DockPanel.Dock="Left" Text="SOURCE" Style="{StaticResource ToolbarCaptionStyle}" Margin="0,0,10,0"/>
 
-        <Border DockPanel.Dock="Right"
-                Style="{StaticResource SuccessBadgeStyle}"
-                Padding="10,5"
-                Margin="12,0,0,0"
-                VerticalAlignment="Center"
-                Cursor="Hand"
-                ToolTip="{Binding OutlookStatusToolTip}"
-                Visibility="{Binding IsClassicOutlookReady, Converter={StaticResource BoolToVis}}"
-                MouseLeftButtonUp="OnOutlookBadgeClick">
-          <TextBlock Text="{Binding OutlookStatusLabel}"
-                     Foreground="{StaticResource SuccessTextBrush}"
-                     FontFamily="{StaticResource BodyFont}"
-                     FontSize="11" FontWeight="SemiBold"/>
-        </Border>
-        <Border DockPanel.Dock="Right"
-                Style="{StaticResource WarningBannerStyle}"
-                Padding="10,5"
-                Margin="12,0,0,0"
-                VerticalAlignment="Center"
-                Cursor="Hand"
-                ToolTip="{Binding OutlookStatusToolTip}"
-                Visibility="{Binding IsOfflineOutlookMode, Converter={StaticResource BoolToVis}}"
-                MouseLeftButtonUp="OnOutlookBadgeClick">
-          <TextBlock Text="{Binding OutlookStatusLabel}"
-                     Foreground="{StaticResource WarningTextBrush}"
-                     FontFamily="{StaticResource BodyFont}"
-                     FontSize="11" FontWeight="SemiBold"/>
-        </Border>
+        <TextBlock DockPanel.Dock="Right"
+                   Text="or drag &amp; drop a .msg / .eml / .xlsx file anywhere on this page"
+                   Foreground="{StaticResource TextSecondaryBrush}"
+                   FontFamily="{StaticResource BodyFont}" FontSize="11"
+                   TextWrapping="Wrap" MaxWidth="190"
+                   VerticalAlignment="Center" Margin="12,0,0,0"/>
 
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <ui:Button Content="Load from Outlook" Icon="{ui:SymbolIcon Mail24}" Appearance="Primary"
-                     Command="{Binding LoadFromOutlookCommand}" Margin="0,0,8,0"
-                     ToolTip="Requires Classic Outlook already running (never auto-started)"/>
           <ui:Button Content="Paste Email Text" Icon="{ui:SymbolIcon ClipboardPaste24}"
+                     Appearance="Primary"
+                     Command="{Binding PasteEmailTextCommand}" Margin="0,0,8,0"
+                     ToolTip="Copy the email text from any mail app or webmail (Ctrl+A, Ctrl+C), then click here"/>
+          <ui:Button Content="Import .msg / .eml" Icon="{ui:SymbolIcon DocumentArrowDown24}"
                      Appearance="Secondary"
-                     Command="{Binding PasteEmailTextCommand}" Margin="0,0,8,0"/>
-          <ui:Button Content="Drop .msg/.eml" Icon="{ui:SymbolIcon DocumentArrowDown24}"
-                     Appearance="Secondary"
-                     Command="{Binding DropMessageFileCommand}" Margin="0,0,8,0"/>
+                     Command="{Binding DropMessageFileCommand}" Margin="0,0,8,0"
+                     ToolTip="Pick a saved email file (.msg or .eml). You can also drag &amp; drop it onto this page"/>
           <ui:Button Content="Import from Excel" Icon="{ui:SymbolIcon DocumentTable24}"
                      Appearance="Secondary"
                      Command="{Binding ImportExcelRowCommand}" Margin="0,0,8,0"/>
@@ -78,8 +55,9 @@
                    Margin="0,0,8,0" Appearance="Primary"/>
         <ui:Button Content="Generate &amp; Open Word" Command="{Binding GenerateAndOpenCommand}"
                    Appearance="Secondary" Margin="0,0,8,0"/>
-        <ui:Button Content="Email Invoice" Command="{Binding CreateOutlookDraftCommand}"
-                   Appearance="Secondary"/>
+        <ui:Button Content="Email Invoice" Command="{Binding CreateEmailDraftCommand}"
+                   Appearance="Secondary"
+                   ToolTip="Opens a draft in your default mail client and selects the invoice file so you can attach it"/>
       </StackPanel>
     </Border>
 
@@ -144,7 +122,7 @@
               </Style>
             </TextBlock.Style>
           </TextBlock>
-          <!-- Path in Consolas so \ stays a slash (Yu Gothic renders it as ¥) -->
+          <!-- Path uses PathTextStyle (Consolas) -->
           <TextBlock Text="{Binding LastGeneratedPathDisplay}"
                      Style="{StaticResource PathTextStyle}"
                      Foreground="{StaticResource SuccessTextBrush}"

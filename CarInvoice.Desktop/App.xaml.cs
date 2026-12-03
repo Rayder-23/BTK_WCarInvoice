@@ -28,11 +28,11 @@ public partial class App : Application
             services.AddCarInvoiceData(dbPath);
 
             services.AddSingleton<IAppSettingsService, AppSettingsService>();
-            services.AddSingleton<OutlookDraftService>();
+            services.AddSingleton<MailDraftService>();
 
             services.AddSingleton<IChassisParserService, ChassisParserService>();
             services.AddSingleton<IJapaneseTranslationService, JapaneseTranslationService>();
-            services.AddSingleton<IOutlookIngestionService, OutlookIngestionService>();
+            services.AddSingleton<IEmailIngestionService, EmailIngestionService>();
             services.AddSingleton<IExcelService, ExcelService>();
             services.AddSingleton<IWordInvoiceGeneratorService, WordInvoiceGeneratorService>();
             services.AddSingleton<IDictionaryLearningService, DictionaryLearningService>();

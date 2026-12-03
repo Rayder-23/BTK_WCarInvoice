@@ -1,6 +1,5 @@
 using CarInvoice.Core.DTOs;
 using CarInvoice.Core.Entities;
-using CarInvoice.Core.Enums;
 
 namespace CarInvoice.Core.Interfaces;
 
@@ -60,25 +59,13 @@ public interface IJapaneseTranslationService
     Task AddOrUpdateTermAsync(string japanese, string english, string category, CancellationToken ct = default);
 }
 
-/// <summary>Ingests vehicle data from live Outlook COM or offline .msg/.eml / clipboard text.</summary>
-public interface IOutlookIngestionService
+/// <summary>Ingests vehicle data from offline .msg/.eml files or pasted email text (no Outlook/COM).</summary>
+public interface IEmailIngestionService
 {
-    /// <summary>True when Classic Outlook COM is ready (same as <see cref="CheckOutlookAvailability"/> == ClassicOutlookReady).</summary>
-    bool IsOutlookAvailable();
-
-    /// <summary>
-    /// Probes Classic Outlook via ProgID / COM without throwing unhandled COM exceptions.
-    /// New Outlook (WebView2) and missing Outlook map to <see cref="OutlookAvailabilityStatus.NewOutlookOrUnavailable"/>.
-    /// </summary>
-    OutlookAvailabilityStatus CheckOutlookAvailability();
-
-    /// <summary>Friendly message when inbox sync is unavailable.</summary>
-    string GetUnavailableMessage();
-
-    Task<List<EmailIngestionResult>> FetchFromOutlookAsync(string? folderName = null, int maxCount = 20, bool unreadOnly = true, CancellationToken ct = default);
+    /// <summary>Parse a .msg or .eml file from disk.</summary>
     Task<EmailIngestionResult> ParseMessageFileAsync(string filePath, CancellationToken ct = default);
 
-    /// <summary>Parse pasted email / auction text (New Outlook Ctrl+A / Ctrl+C fallback).</summary>
+    /// <summary>Parse pasted email / auction text (select all, copy, paste from any mail client or webmail).</summary>
     Task<EmailIngestionResult> ParsePlainTextAsync(string text, CancellationToken ct = default);
 
     ExtractedVehicleFields ExtractFields(string text);

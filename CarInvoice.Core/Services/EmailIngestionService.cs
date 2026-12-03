@@ -1,24 +1,16 @@
-using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using CarInvoice.Core.DTOs;
-using CarInvoice.Core.Enums;
 using CarInvoice.Core.Interfaces;
 using MsgReader.Outlook;
 
 namespace CarInvoice.Core.Services;
 
 /// <summary>
-/// Ingests vehicle/customer data from live Classic Outlook (COM late-bind)
-/// or offline .msg / .eml / clipboard text via MsgReader + regex extraction.
-/// Never throws unhandled COM exceptions when New Outlook is active.
+/// Ingests vehicle/customer data from offline .msg / .eml files or pasted email text
+/// via MsgReader + regex extraction. No Outlook / COM dependency.
 /// </summary>
-public sealed class OutlookIngestionService : IOutlookIngestionService
+public sealed class EmailIngestionService : IEmailIngestionService
 {
-    public const string UnavailableUserMessage =
-        "Classic Outlook is not running (or New Outlook is active). Open Classic Outlook first, " +
-        "then retry — or drop a .eml/.msg file / use Paste Email Text. CarInvoice never starts Outlook by itself.";
-
     private readonly IJapaneseTranslationService _translator;
     private readonly IChassisParserService _chassisParser;
 
@@ -54,158 +46,10 @@ public sealed class OutlookIngestionService : IOutlookIngestionService
 
     private static readonly Regex JapaneseBlockRegex = new(@"[\u3040-\u30FF\u4E00-\u9FFF]{2,}", RegexOptions.Compiled);
 
-    public OutlookIngestionService(IJapaneseTranslationService translator, IChassisParserService chassisParser)
+    public EmailIngestionService(IJapaneseTranslationService translator, IChassisParserService chassisParser)
     {
         _translator = translator;
         _chassisParser = chassisParser;
-    }
-
-    /// <inheritdoc />
-    public bool IsOutlookAvailable()
-        => CheckOutlookAvailability() == OutlookAvailabilityStatus.ClassicOutlookReady;
-
-    /// <inheritdoc />
-    public string GetUnavailableMessage() => UnavailableUserMessage;
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// Lightweight probe only: ProgID registered + OUTLOOK.EXE running.
-    /// Never calls Activator.CreateInstance — that would launch Outlook on app start.
-    /// </remarks>
-    public OutlookAvailabilityStatus CheckOutlookAvailability()
-    {
-        try
-        {
-            if (!OutlookComHelper.IsOutlookInstalled())
-                return OutlookAvailabilityStatus.NewOutlookOrUnavailable;
-
-            if (!OutlookComHelper.IsOutlookProcessRunning())
-                return OutlookAvailabilityStatus.NewOutlookOrUnavailable;
-
-            return OutlookAvailabilityStatus.ClassicOutlookReady;
-        }
-        catch (COMException)
-        {
-            return OutlookAvailabilityStatus.NewOutlookOrUnavailable;
-        }
-        catch (InvalidOperationException)
-        {
-            return OutlookAvailabilityStatus.NewOutlookOrUnavailable;
-        }
-        catch
-        {
-            return OutlookAvailabilityStatus.NewOutlookOrUnavailable;
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task<List<EmailIngestionResult>> FetchFromOutlookAsync(
-        string? folderName = null,
-        int maxCount = 20,
-        bool unreadOnly = true,
-        CancellationToken ct = default)
-    {
-        if (CheckOutlookAvailability() != OutlookAvailabilityStatus.ClassicOutlookReady)
-            throw new InvalidOperationException(UnavailableUserMessage);
-
-        var results = new List<EmailIngestionResult>();
-        var app = OutlookComHelper.CreateApplication();
-        if (app is null)
-            throw new InvalidOperationException(UnavailableUserMessage);
-
-        try
-        {
-            var session = OutlookComHelper.GetProperty(app, "Session")
-                          ?? throw new InvalidOperationException("Unable to access Outlook MAPI session. Is Classic Outlook signed in?");
-            object? folder;
-            if (!string.IsNullOrWhiteSpace(folderName))
-            {
-                var inbox = OutlookComHelper.InvokeMethod(session, "GetDefaultFolder", 6); // olFolderInbox = 6
-                var folders = OutlookComHelper.GetProperty(inbox!, "Folders");
-                folder = OutlookComHelper.InvokeMethod(folders!, "Item", folderName)
-                         ?? throw new InvalidOperationException($"Outlook folder '{folderName}' was not found under Inbox.");
-            }
-            else
-            {
-                folder = OutlookComHelper.InvokeMethod(session, "GetDefaultFolder", 6);
-            }
-
-            var items = OutlookComHelper.GetProperty(folder!, "Items");
-            OutlookComHelper.InvokeMethod(items!, "Sort", "[ReceivedTime]", true);
-
-            object? filtered = items;
-            if (unreadOnly)
-                filtered = OutlookComHelper.InvokeMethod(items!, "Restrict", "[UnRead] = true") ?? items;
-
-            var countObj = OutlookComHelper.GetProperty(filtered!, "Count");
-            var count = Convert.ToInt32(countObj ?? 0);
-            var take = Math.Min(count, maxCount);
-
-            for (var i = 1; i <= take; i++)
-            {
-                ct.ThrowIfCancellationRequested();
-                var mail = OutlookComHelper.InvokeMethod(filtered!, "Item", i);
-                if (mail is null) continue;
-
-                var classObj = OutlookComHelper.GetProperty(mail, "Class");
-                // olMail = 43
-                if (classObj is not null && Convert.ToInt32(classObj) != 43)
-                    continue;
-
-                var subject = OutlookComHelper.GetProperty(mail, "Subject")?.ToString() ?? string.Empty;
-                var senderName = OutlookComHelper.GetProperty(mail, "SenderName")?.ToString() ?? string.Empty;
-                var senderEmail = OutlookComHelper.GetProperty(mail, "SenderEmailAddress")?.ToString() ?? string.Empty;
-                var body = OutlookComHelper.GetProperty(mail, "Body")?.ToString() ?? string.Empty;
-                var html = OutlookComHelper.GetProperty(mail, "HTMLBody")?.ToString() ?? string.Empty;
-                DateTime? received = null;
-                if (OutlookComHelper.GetProperty(mail, "ReceivedTime") is DateTime dt)
-                    received = dt;
-
-                var attachments = new List<string>();
-                var atts = OutlookComHelper.GetProperty(mail, "Attachments");
-                var attCount = Convert.ToInt32(OutlookComHelper.GetProperty(atts!, "Count") ?? 0);
-                for (var a = 1; a <= attCount; a++)
-                {
-                    var att = OutlookComHelper.InvokeMethod(atts!, "Item", a);
-                    var name = OutlookComHelper.GetProperty(att!, "FileName")?.ToString();
-                    if (!string.IsNullOrWhiteSpace(name))
-                        attachments.Add(name);
-                }
-
-                var result = new EmailIngestionResult
-                {
-                    Subject = subject,
-                    Sender = string.IsNullOrWhiteSpace(senderName) ? senderEmail : senderName,
-                    SenderEmail = senderEmail,
-                    BodyText = body,
-                    BodyHtml = html,
-                    ReceivedAt = received,
-                    AttachmentNames = attachments,
-                    Extracted = ExtractFields($"{subject}\n{body}")
-                };
-
-                await EnrichExtractedAsync(result.Extracted, ct);
-                results.Add(result);
-            }
-        }
-        catch (COMException ex)
-        {
-            throw new InvalidOperationException(UnavailableUserMessage + $" ({ex.Message})", ex);
-        }
-        catch (InvalidOperationException)
-        {
-            throw;
-        }
-        catch (TargetInvocationException ex) when (ex.InnerException is COMException com)
-        {
-            throw new InvalidOperationException(UnavailableUserMessage + $" ({com.Message})", com);
-        }
-        finally
-        {
-            OutlookComHelper.ReleaseComObject(app);
-        }
-
-        return results;
     }
 
     /// <inheritdoc />

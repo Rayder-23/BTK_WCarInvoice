@@ -13,7 +13,7 @@
     <AssemblyTitle>CarInvoice</AssemblyTitle>
     <Company>CarInvoice</Company>
     <Authors>Rayder-23</Authors>
-    <Description>Offline-first second-hand car invoice desk for Classic Outlook, chassis plates, and Word invoices.</Description>
+    <Description>Offline-first second-hand car invoice desk for pasted/dropped emails, chassis plates, and Word invoices.</Description>
     <Copyright>Copyright © 2026 Rayder-23</Copyright>
     <Version>1.0.0</Version>
     <FileVersion>1.0.0.0</FileVersion>

@@ -37,7 +37,7 @@ public partial class CreateInvoiceView : UserControl
         if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0) return;
 
-        // Prefer first .eml/.msg (New Outlook Save As / Classic), then Excel.
+        // Prefer first .eml/.msg (saved or dragged from any mail client), then Excel.
         var preferred = files.FirstOrDefault(f =>
         {
             var ext = System.IO.Path.GetExtension(f).ToLowerInvariant();
@@ -45,12 +45,6 @@ public partial class CreateInvoiceView : UserControl
         }) ?? files[0];
 
         vm.ApplyDroppedFile(preferred);
-    }
-
-    private void OnOutlookBadgeClick(object sender, MouseButtonEventArgs e)
-    {
-        if (DataContext is CreateInvoiceViewModel vm)
-            vm.RefreshOutlookStatusCommand.Execute(null);
     }
 
     /// <summary>
