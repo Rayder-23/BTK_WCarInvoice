@@ -94,8 +94,9 @@ Primary buttons use **Ai-iro** (`#2B4C7E`), not the Windows accent color. UI chr
 
 ## License
 
-See [LICENSE](LICENSE).
+- **Source code:** [MIT License](LICENSE) — Copyright © 2026 Rayder-23  
+- **Windows installer / binary:** end-user terms in [`Installer/EULA.txt`](Installer/EULA.txt) (shown during Setup)
 
 ## Developed By
 
-**[Rayder-23](https://github.com/Rayder-23)**
+**[Rayder-23](https://github.com/Rayder-23)** · Product: **CarInvoice**

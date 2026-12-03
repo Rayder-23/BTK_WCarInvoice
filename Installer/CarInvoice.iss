@@ -20,12 +20,12 @@
   #define IconFile "..\CarInvoice.Desktop\Assets\app.ico"
 #endif
 #ifndef LicenseFile
-  #define LicenseFile "..\LICENSE"
+  #define LicenseFile "EULA.txt"
 #endif
 
 #define MyAppName "CarInvoice"
 #define MyAppExeName "CarInvoice.exe"
-#define MyAppPublisher "CarInvoice"
+#define MyAppPublisher "Rayder-23"
 #define MyAppCopyright "Copyright © 2026 Rayder-23"
 #define MyAppDescription "Offline-first second-hand car invoice desk for pasted/dropped emails, chassis plates, and Word invoices."
 
