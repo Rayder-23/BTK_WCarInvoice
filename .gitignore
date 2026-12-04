@@ -46,7 +46,7 @@ secrets.json
 _tmp_*/
 
 ## Example files
-ECJ/
+Samples/
 
 ## Installer build output
 Installer/output/
@@ -56,3 +56,7 @@ Installer/publish/
 ## Local ad-hoc probe / smoke scripts (not part of the product)
 Scripts/ecj_qr_probe/
 Scripts/ecj_rapid_smoke/
+Scripts/ParseSampleEmail/
+Scripts/smoke_templates/
+Scripts/_verify_smoke_docs.py
+**/__pycache__/
