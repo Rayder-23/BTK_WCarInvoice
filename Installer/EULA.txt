@@ -56,10 +56,17 @@ not:
 
 4. YOUR DATA
 
-CarInvoice stores application data (for example the SQLite database, generated
-invoices, templates, and backups) under your Windows profile, typically in:
+CarInvoice stores application data under your Windows profile. The SQLite
+database, templates, and backups are typically in:
 
   %LocalAppData%\CarInvoice
+
+Generated invoice and export-certificate Word documents default to:
+
+  Documents\CarInvoice\Invoices
+  Documents\CarInvoice\ECJ
+
+(The Documents folder may be a OneDrive path if Windows has redirected it.)
 
 That data remains yours. Installing, upgrading, or uninstalling the Software
 does not grant Licensor ownership of your data. You are responsible for

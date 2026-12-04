@@ -50,9 +50,18 @@ On first launch the app creates:
 | Path | Contents |
 |------|----------|
 | `%LocalAppData%\CarInvoice\carinvoice.db` | SQLite DB (vehicles, customers, invoices, bank profiles, lookups, glossary, settings) |
-| `%LocalAppData%\CarInvoice\Templates\DefaultInvoiceTemplate.docx` | Default Word template (if none configured) |
-| `%LocalAppData%\CarInvoice\Invoices\` | Generated `.docx` output |
+| `%LocalAppData%\CarInvoice\Templates\DefaultInvoiceTemplate.docx` | Default MDK-style export invoice template |
+| `%LocalAppData%\CarInvoice\Templates\EcjCertificateTemplate.docx` | Default ECJ English certificate template |
+| `<Documents>\CarInvoice\Invoices\` | Generated invoice `.docx` output (Windows Documents folder, which may be a OneDrive path) |
+| `<Documents>\CarInvoice\ECJ\` | Generated ECJ `.docx` output |
 | `%LocalAppData%\CarInvoice\Backups\` | Automatic DB backups |
+
+Existing installs that still use the old `%LocalAppData%\CarInvoice\Invoices` or `\ECJ` defaults are switched to the Documents folders on the next launch. Custom output paths are left unchanged, and existing files are not moved.
+
+Shipped Word templates live in `CarInvoice.Desktop/Templates/` and are rebuilt from samples:
+
+- Invoice: `python Scripts/build_invoice_template.py` ← `Samples/Invoices/VM4-033002-INV-COR.docx`
+- ECJ: `python Scripts/build_ecj_template.py` ← `Samples/ECJ/ZRR80-03223377-ENGLISH.docx`
 
 Configure template / output / backup folders and **default currency** under **Dictionaries & Settings**. Folder Browse uses the Windows folder picker and applies immediately.
 
@@ -77,11 +86,11 @@ Point Settings → Word Template at your client layout. Supported MiniWord tags 
 
 **Vehicle:** `StockNo`, `Maker`, `Make`, `Model`, `Chassis`, `ChassisCode`, `ChassisNumber`, `CC` / `EngineCc`, `Color`, `Year`, `Odometer` / `Mileage`, `Door`, `Condition`, `Steering`, `EngineNo`, `Seat`, `Body`, `Fuel` / `FuelType`, `UnladenWeight`, `GradeTrim`, `Transmission`, `AuctionGrade`, `HistoryNotes`
 
-**Pricing:** `TradeTerm`, `CandF`, `SalePrice`, `TaxAmount`, `AdditionalFees`, `TotalAmount` (alias `TotalUsd`), `Currency`, `PaymentMethod`, `Notes`
+**Pricing:** `TradeTerm`, `CandF`, `SalePrice`, `TaxAmount`, `AdditionalFees`, `TotalAmount` (alias `TotalUsd`), `Currency`, `MoneyPrefix`, `PaymentMethod`, `Notes`
 
 **Bank:** `BankName`, `AccountHolderName`, `AccountNo` / `AccountNumber`, `Branch`, `BranchCode`, `BranchAddress`, `SwiftCode`, `IntermediaryBankName`, `IntermediaryCountry`, `IntermediaryBranch`, `IntermediarySwiftCode`
 
-Money values are formatted as `{Currency} {amount}` (e.g. `USD 12,500`). The built-in default template uses `TOTAL {{Currency}}: {{TotalAmount}}` and `{{AccountHolderName}}` for the company header.
+On the default invoice template, `CandF` and `TotalAmount` are amount-only (`6,500`). The TOTAL line is `TOTAL ( {{Currency}} ){{MoneyPrefix}}{{TotalAmount}}` — `MoneyPrefix` is currency-aware (`$`, `Rs `, `€`, `£`, …) so the figure stays on the form underlines. Older custom templates can still use `TotalUsd` / `SalePrice` which keep `{Currency} {amount}` (e.g. `USD 12,500`).
 
 ## UI theme
 
