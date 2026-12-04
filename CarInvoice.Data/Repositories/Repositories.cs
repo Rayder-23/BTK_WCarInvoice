@@ -24,9 +24,74 @@ public class Repository<T> : IRepository<T> where T : class
     public virtual async Task AddAsync(T entity, CancellationToken ct = default)
         => await Set.AddAsync(entity, ct);
 
-    public virtual void Update(T entity) => Set.Update(entity);
+    /// <summary>
+    /// Updates <paramref name="entity"/>. If the singleton DbContext already tracks a different
+    /// instance with the same key (common after AsNoTracking grid loads), copies values onto
+    /// the tracked instance instead of throwing.
+    /// </summary>
+    public virtual void Update(T entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
 
-    public virtual void Remove(T entity) => Set.Remove(entity);
+        var tracked = FindLocalByPrimaryKey(entity);
+        if (tracked is not null)
+        {
+            if (!ReferenceEquals(tracked, entity))
+                Db.Entry(tracked).CurrentValues.SetValues(entity);
+            return;
+        }
+
+        Set.Update(entity);
+    }
+
+    /// <summary>
+    /// Deletes <paramref name="entity"/>. Prefers the already-tracked Local instance when the
+    /// UI holds an AsNoTracking copy of the same key (singleton DbContext).
+    /// </summary>
+    public virtual void Remove(T entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+
+        var tracked = FindLocalByPrimaryKey(entity);
+        if (tracked is not null)
+        {
+            Set.Remove(tracked);
+            return;
+        }
+
+        Set.Remove(entity);
+    }
+
+    private T? FindLocalByPrimaryKey(T entity)
+    {
+        var key = Db.Model.FindEntityType(typeof(T))?.FindPrimaryKey();
+        if (key is null || key.Properties.Count == 0)
+            return null;
+
+        // Entry on a detached instance does not attach it.
+        var keyValues = key.Properties
+            .Select(p => Db.Entry(entity).Property(p.Name).CurrentValue)
+            .ToArray();
+
+        foreach (var local in Set.Local)
+        {
+            var localEntry = Db.Entry(local);
+            var match = true;
+            for (var i = 0; i < key.Properties.Count; i++)
+            {
+                if (!Equals(localEntry.Property(key.Properties[i].Name).CurrentValue, keyValues[i]))
+                {
+                    match = false;
+                    break;
+                }
+            }
+
+            if (match)
+                return local;
+        }
+
+        return null;
+    }
 }
 
 public class VehicleRepository : Repository<Vehicle>, IVehicleRepository
@@ -34,7 +99,7 @@ public class VehicleRepository : Repository<Vehicle>, IVehicleRepository
     public VehicleRepository(AppDbContext db) : base(db) { }
 
     public Task<Vehicle?> FindByChassisNumberAsync(string chassisNumber, CancellationToken ct = default)
-        => Set.FirstOrDefaultAsync(v => v.ChassisNumber == chassisNumber, ct);
+        => Set.AsNoTracking().FirstOrDefaultAsync(v => v.ChassisNumber == chassisNumber, ct);
 
     public Task<Vehicle?> FindByNormalizedAsync(string fullChassisNormalized, CancellationToken ct = default)
         => Set.AsNoTracking().FirstOrDefaultAsync(v => v.FullChassisNormalized == fullChassisNormalized, ct);
@@ -64,8 +129,11 @@ public class CustomerRepository : Repository<Customer>, ICustomerRepository
 
     public Task<Customer?> FindByNameOrPhoneAsync(string nameOrPhone, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(nameOrPhone))
+            return Task.FromResult<Customer?>(null);
+
         var q = nameOrPhone.Trim();
-        return Set.FirstOrDefaultAsync(c => c.FullName == q || c.Phone == q, ct);
+        return Set.AsNoTracking().FirstOrDefaultAsync(c => c.FullName == q || c.Phone == q, ct);
     }
 
     public Task<List<Customer>> SearchAsync(string query, CancellationToken ct = default)
@@ -179,7 +247,8 @@ public class ChassisLookupRepository : Repository<ChassisCodeLookup>, IChassisLo
         var mk = make.Trim();
         var md = model.Trim();
         var serial = string.IsNullOrWhiteSpace(serialPrefixOrRange) ? null : serialPrefixOrRange.Trim();
-        var rows = await Set.Where(c => c.ChassisCode == code).ToListAsync(ct);
+        // AsNoTracking keeps the singleton DbContext clear for Settings grid deletes/edits.
+        var rows = await Set.AsNoTracking().Where(c => c.ChassisCode == code).ToListAsync(ct);
         return rows.FirstOrDefault(c =>
             c.DefaultMake.Equals(mk, StringComparison.OrdinalIgnoreCase) &&
             c.DefaultModel.Equals(md, StringComparison.OrdinalIgnoreCase) &&
@@ -192,7 +261,7 @@ public class GlossaryRepository : Repository<JapaneseTermGlossary>, IGlossaryRep
     public GlossaryRepository(AppDbContext db) : base(db) { }
 
     public Task<JapaneseTermGlossary?> FindByJapaneseTermAsync(string term, CancellationToken ct = default)
-        => Set.FirstOrDefaultAsync(g => g.JapaneseTerm == term, ct);
+        => Set.AsNoTracking().FirstOrDefaultAsync(g => g.JapaneseTerm == term, ct);
 
     public Task<List<JapaneseTermGlossary>> GetAllOrderedAsync(CancellationToken ct = default)
         => Set.AsNoTracking()
@@ -241,7 +310,47 @@ public sealed class UnitOfWork : IUnitOfWork
     public IBankProfileRepository BankProfiles { get; }
 
     public Task<int> SaveChangesAsync(CancellationToken ct = default)
-        => _db.SaveChangesAsync(ct);
+        => ExclusiveAsync(async () =>
+        {
+            try
+            {
+                var written = await _db.SaveChangesAsync(ct);
+                // Singleton DbContext: drop tracked instances so later AsNoTracking UI copies
+                // (Settings grids, invoice forms) do not collide on Update/Remove.
+                _db.ChangeTracker.Clear();
+                return written;
+            }
+            catch
+            {
+                // A failed save (UNIQUE/FK violation, cancel, ...) would otherwise leave the rejected
+                // Added/Deleted entries tracked, and every later save would fail on them again.
+                _db.ChangeTracker.Clear();
+                throw;
+            }
+        }, ct);
+
+    public Task<T> ExclusiveAsync<T>(Func<Task<T>> work, CancellationToken ct = default)
+        => _db.RunSyncedAsync(work, ct);
+
+    public Task ExclusiveAsync(Func<Task> work, CancellationToken ct = default)
+        => _db.RunSyncedAsync(work, ct);
+
+    public Task<T> AtomicAsync<T>(Func<Task<T>> work, CancellationToken ct = default)
+        => ExclusiveAsync(async () =>
+        {
+            try
+            {
+                var result = await work();
+                await SaveChangesAsync(ct); // one SaveChanges = one transaction
+                return result;
+            }
+            catch
+            {
+                // Nothing was committed; drop Added/Modified entries so they cannot poison later saves.
+                _db.ChangeTracker.Clear();
+                throw;
+            }
+        }, ct);
 
     public ValueTask DisposeAsync() => _db.DisposeAsync();
 }

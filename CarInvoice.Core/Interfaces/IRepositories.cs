@@ -59,4 +59,19 @@ public interface IUnitOfWork : IAsyncDisposable
     IGlossaryRepository Glossary { get; }
     IBankProfileRepository BankProfiles { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Runs <paramref name="work"/> exclusively on the shared DbContext (re-entrant for nested calls).
+    /// </summary>
+    Task<T> ExclusiveAsync<T>(Func<Task<T>> work, CancellationToken ct = default);
+
+    /// <inheritdoc cref="ExclusiveAsync{T}"/>
+    Task ExclusiveAsync(Func<Task> work, CancellationToken ct = default);
+
+    /// <summary>
+    /// Runs <paramref name="work"/> exclusively, then saves once (a single SQLite transaction: all or nothing).
+    /// If <paramref name="work"/> or the save throws, every pending change is discarded so the shared
+    /// context is clean for the next operation. <paramref name="work"/> must not call SaveChangesAsync itself.
+    /// </summary>
+    Task<T> AtomicAsync<T>(Func<Task<T>> work, CancellationToken ct = default);
 }

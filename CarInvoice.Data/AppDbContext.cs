@@ -9,8 +9,55 @@ namespace CarInvoice.Data;
 /// </summary>
 public class AppDbContext : DbContext
 {
+    private static readonly AsyncLocal<int> SyncDepth = new();
+
+    /// <summary>
+    /// Serializes work on this singleton context. Pair with <see cref="RunSyncedAsync{T}"/> /
+    /// <see cref="Repositories.UnitOfWork.ExclusiveAsync{T}"/>.
+    /// </summary>
+    public SemaphoreSlim Sync { get; } = new(1, 1);
+
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
     {
+    }
+
+    /// <summary>
+    /// Runs <paramref name="work"/> exclusively; nested calls on the same async flow re-enter.
+    /// Deliberately no ConfigureAwait(false): callers are WPF view-models whose work touches
+    /// ObservableCollections, so it must resume on the caller's context even after waiting for the lock.
+    /// </summary>
+    public async Task<T> RunSyncedAsync<T>(Func<Task<T>> work, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+
+        var entered = false;
+        if (SyncDepth.Value == 0)
+        {
+            await Sync.WaitAsync(ct);
+            entered = true;
+        }
+
+        SyncDepth.Value++;
+        try
+        {
+            return await work();
+        }
+        finally
+        {
+            SyncDepth.Value--;
+            if (entered)
+                Sync.Release();
+        }
+    }
+
+    public Task RunSyncedAsync(Func<Task> work, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        return RunSyncedAsync(async () =>
+        {
+            await work();
+            return true;
+        }, ct);
     }
 
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();

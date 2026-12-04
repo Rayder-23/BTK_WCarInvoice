@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CarInvoice.Core\CarInvoice.Core.csproj" />
+    <ProjectReference Include="..\CarInvoice.Data\CarInvoice.Data.csproj" />
   </ItemGroup>
 
   <ItemGroup>
