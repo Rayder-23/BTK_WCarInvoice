@@ -506,7 +506,7 @@
         </Border>
 
         <!-- JP → EN raw source: collapsed by default -->
-        <Border Style="{StaticResource CardSurfaceStyle}" Margin="0,0,0,4" Padding="14,10">
+        <Border Style="{StaticResource CardSurfaceStyle}" Margin="0,0,0,28" Padding="14,10">
           <Expander IsExpanded="False"
                     Style="{StaticResource SourceTextExpanderStyle}"
                     HorizontalContentAlignment="Stretch">

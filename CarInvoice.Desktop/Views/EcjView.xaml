@@ -192,7 +192,7 @@
       </Border>
 
       <!-- Right: editable fields -->
-      <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+      <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Padding="0,0,4,28">
         <StackPanel>
           <Border Style="{StaticResource ChassisPlateCardStyle}" Margin="0,0,0,12" Padding="14">
             <StackPanel>
@@ -551,19 +551,23 @@
     <Border Background="{StaticResource FrostGlassStrongBrush}"
             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"
             Panel.ZIndex="20">
-      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-        <ui:ProgressRing IsIndeterminate="True" Width="48" Height="48"
-                         Foreground="{StaticResource PrimaryAccentBrush}"/>
-        <TextBlock Text="Reading certificate…"
-                   Style="{StaticResource SectionTitleStyle}"
-                   Foreground="{StaticResource TextPrimaryBrush}"
-                   HorizontalAlignment="Center"
-                   Margin="0,14,0,0"/>
-        <TextBlock Text="PDFium render + zone OCR can take 15–40 seconds."
-                   Style="{StaticResource MutedTextStyle}"
-                   HorizontalAlignment="Center"
-                   Margin="0,6,0,0"/>
-      </StackPanel>
+      <!-- Solid card so the hint stays readable and never reads as part of the fields behind it -->
+      <Border Style="{StaticResource CardSurfaceStyle}" Padding="32,22"
+              VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
+        <StackPanel HorizontalAlignment="Center">
+          <ui:ProgressRing IsIndeterminate="True" Width="48" Height="48"
+                           Foreground="{StaticResource PrimaryAccentBrush}"/>
+          <TextBlock Text="Reading certificate…"
+                     Style="{StaticResource SectionTitleStyle}"
+                     Foreground="{StaticResource TextPrimaryBrush}"
+                     HorizontalAlignment="Center"
+                     Margin="0,14,0,0"/>
+          <TextBlock Text="PDFium render + zone OCR can take 15–40 seconds."
+                     Style="{StaticResource MutedTextStyle}"
+                     HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                     Margin="0,6,0,0"/>
+        </StackPanel>
+      </Border>
     </Border>
   </Grid>
 </UserControl>

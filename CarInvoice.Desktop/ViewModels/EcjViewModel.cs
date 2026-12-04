@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CarInvoice.Core.DTOs;
 using CarInvoice.Core.Interfaces;
+using CarInvoice.Desktop.Services;
 using Microsoft.Win32;
 
 namespace CarInvoice.Desktop.ViewModels;
@@ -110,7 +111,7 @@ public partial class EcjViewModel : ViewModelBase
         _glossary = glossary;
     }
 
-    public async Task RefreshAsync()
+    public Task RefreshAsync() => RunSafeAsync("Refreshing ECJ page", async () =>
     {
         await _settings.LoadAsync();
         OcrReady = _ocr.IsJapaneseAvailable;
@@ -118,7 +119,7 @@ public partial class EcjViewModel : ViewModelBase
             SetStatus(_ocr.UnavailableMessage, StatusSeverity.Warning);
         else if (string.IsNullOrWhiteSpace(StatusMessage) || StatusSeverity == StatusSeverity.Warning)
             SetStatus("RapidOCR ready. Open or drop a Ship ECJ PDF to parse.", StatusSeverity.Success);
-    }
+    });
 
     [RelayCommand]
     private async Task BrowsePdfAsync()
@@ -129,10 +130,10 @@ public partial class EcjViewModel : ViewModelBase
             Filter = "PDF (*.pdf)|*.pdf",
             CheckFileExists = true
         };
-        if (dlg.ShowDialog() != true)
+        if (!FileDialogs.Show(dlg, FileDialogs.EcjPdf))
             return;
 
-        await LoadPdfAsync(dlg.FileName);
+        await RunSafeAsync("Opening PDF", () => LoadPdfAsync(dlg.FileName));
     }
 
     public async Task LoadPdfAsync(string path)
@@ -146,11 +147,16 @@ public partial class EcjViewModel : ViewModelBase
         IsBusy = true;
         GeneratedDocPath = null;
         OnPropertyChanged(nameof(ShowGenerationActions));
+        var ct = BeginCancellableOperation();
         try
         {
             SourcePdfPath = Path.GetFullPath(path);
             SetStatus("Rendering PDF and reading certificate…", StatusSeverity.Neutral);
-            var cert = await _ecj.ProcessPdfAsync(SourcePdfPath);
+            // PDF render + QR decode + OCR are CPU-bound: keep them off the UI thread so the window stays responsive.
+            var pdfPath = SourcePdfPath;
+            // WaitAsync: Cancel frees the page immediately even if the OCR engine is mid-recognition;
+            // its late result is simply discarded.
+            var cert = await Task.Run(() => _ecj.ProcessPdfAsync(pdfPath, ct), ct).WaitAsync(ct);
             ApplyCertificate(cert);
             var severity = cert.NeedsReviewFields.Count > 0 || cert.ReviewWarnings.Count > 0
                 ? StatusSeverity.Warning
@@ -161,12 +167,17 @@ public partial class EcjViewModel : ViewModelBase
                     : $"Parsed {Path.GetFileName(SourcePdfPath)}. Review fields, then generate Word.",
                 severity);
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            SetStatus("Reading the PDF was cancelled. The previous form values were kept.", StatusSeverity.Warning);
+        }
         catch (Exception ex)
         {
-            SetStatus(ex.Message, StatusSeverity.Error);
+            ReportError("Reading certificate PDF", ex);
         }
         finally
         {
+            EndCancellableOperation();
             IsBusy = false;
         }
     }
@@ -189,7 +200,7 @@ public partial class EcjViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SetStatus(ex.Message, StatusSeverity.Error);
+            ReportError("Re-parse", ex);
         }
         finally
         {
@@ -254,7 +265,7 @@ public partial class EcjViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SetStatus(ex.Message, StatusSeverity.Error);
+            ReportError("Saving glossary term", ex);
         }
     }
 
@@ -295,7 +306,7 @@ public partial class EcjViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SetStatus(ex.Message, StatusSeverity.Error);
+            ReportError("Generating certificate", ex);
         }
         finally
         {
@@ -308,12 +319,12 @@ public partial class EcjViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(GeneratedDocPath) || !File.Exists(GeneratedDocPath))
             return;
-        Process.Start(new ProcessStartInfo
+        RunSafe("Opening folder", () => Process.Start(new ProcessStartInfo
         {
             FileName = "explorer.exe",
             Arguments = $"/select,\"{GeneratedDocPath}\"",
             UseShellExecute = true
-        });
+        }));
     }
 
     [RelayCommand]
@@ -321,11 +332,11 @@ public partial class EcjViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(GeneratedDocPath) || !File.Exists(GeneratedDocPath))
             return;
-        Process.Start(new ProcessStartInfo
+        RunSafe("Opening certificate", () => Process.Start(new ProcessStartInfo
         {
             FileName = GeneratedDocPath,
             UseShellExecute = true
-        });
+        }));
     }
 
     private void ApplyCertificate(EcjCertificate c)

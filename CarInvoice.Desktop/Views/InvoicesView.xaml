@@ -26,7 +26,11 @@
           <TextBlock Text="SEARCH" Style="{StaticResource ToolbarCaptionStyle}"/>
           <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                    Margin="0,2,12,0"
-                   ToolTip="Search invoice #, customer, chassis…"/>
+                   ToolTip="Search invoice #, customer, chassis… (Enter to search)">
+            <TextBox.InputBindings>
+              <KeyBinding Key="Return" Command="{Binding SearchCommand}"/>
+            </TextBox.InputBindings>
+          </TextBox>
         </StackPanel>
       </DockPanel>
     </Border>
@@ -42,29 +46,29 @@
                 CanUserResizeColumns="True"
                 CanUserReorderColumns="False">
         <DataGrid.Columns>
-          <DataGridTextColumn Header="INVOICE #" Binding="{Binding InvoiceNumber}" SortMemberPath="InvoiceNumber" Width="112"
+          <DataGridTextColumn Header="INVOICE #" Binding="{Binding InvoiceNumber}" SortMemberPath="InvoiceNumber" Width="116"
                               ElementStyle="{StaticResource DataGridMonoCellStyle}"/>
-          <DataGridTextColumn Header="DATE" Binding="{Binding InvoiceDate, StringFormat=\{0:dd-MMM-yy\}}" SortMemberPath="InvoiceDate" Width="92"
+          <DataGridTextColumn Header="DATE" Binding="{Binding InvoiceDate, StringFormat=\{0:dd-MMM-yy\}}" SortMemberPath="InvoiceDate" Width="88"
                               ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
-          <DataGridTextColumn Header="PORT" Binding="{Binding DestinationPort}" SortMemberPath="DestinationPort" Width="96"
+          <DataGridTextColumn Header="PORT" Binding="{Binding DestinationPort}" SortMemberPath="DestinationPort" Width="92"
                               ElementStyle="{StaticResource DataGridCellTextStyle}"/>
-          <DataGridTextColumn Header="COUNTRY" Binding="{Binding DestinationCountry}" SortMemberPath="DestinationCountry" Width="88"
+          <DataGridTextColumn Header="COUNTRY" Binding="{Binding DestinationCountry}" SortMemberPath="DestinationCountry" Width="100"
                               ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
           <DataGridTextColumn Header="CUSTOMER" Binding="{Binding Customer.FullName}" SortMemberPath="Customer.FullName" Width="*"
-                              MinWidth="120" ElementStyle="{StaticResource DataGridCellTextStyle}"/>
-          <DataGridTextColumn Header="CHASSIS" Binding="{Binding Vehicle.ChassisNumber}" SortMemberPath="Vehicle.ChassisNumber" Width="100"
+                              MinWidth="140" ElementStyle="{StaticResource DataGridCellTextStyle}"/>
+          <DataGridTextColumn Header="CHASSIS" Binding="{Binding Vehicle.ChassisNumber}" SortMemberPath="Vehicle.ChassisNumber" Width="104"
                               ElementStyle="{StaticResource DataGridMonoCellStyle}"/>
-          <DataGridTextColumn Header="TERM" Binding="{Binding TradeTerm}" SortMemberPath="TradeTerm" Width="64"
+          <DataGridTextColumn Header="TERM" Binding="{Binding TradeTerm}" SortMemberPath="TradeTerm" Width="72"
                               ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
-          <DataGridTextColumn Header="TOTAL" Binding="{Binding TotalAmount, StringFormat=\{0:N0\}}" SortMemberPath="TotalAmount" Width="88"
+          <DataGridTextColumn Header="TOTAL" Binding="{Binding TotalAmount, StringFormat=\{0:N0\}}" SortMemberPath="TotalAmount" Width="96"
                               ElementStyle="{StaticResource DataGridNumericCellStyle}"
                               HeaderStyle="{StaticResource DataGridNumericHeaderStyle}"/>
-          <DataGridTextColumn Header="CCY" Binding="{Binding Currency}" SortMemberPath="Currency" Width="52"
+          <DataGridTextColumn Header="CCY" Binding="{Binding Currency}" SortMemberPath="Currency" Width="68"
                               ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
-          <DataGridCheckBoxColumn Header="DRAFT" Binding="{Binding IsDraft}" SortMemberPath="IsDraft" Width="56"/>
+          <DataGridCheckBoxColumn Header="DRAFT" Binding="{Binding IsDraft}" SortMemberPath="IsDraft" Width="84"/>
           <DataGridTextColumn Header="DOCUMENT"
                               Binding="{Binding GeneratedDocPath, Converter={StaticResource FileName}}"
-                              SortMemberPath="GeneratedDocPath" Width="160">
+                              SortMemberPath="GeneratedDocPath" Width="1.3*" MinWidth="170">
             <DataGridTextColumn.ElementStyle>
               <Style TargetType="TextBlock" BasedOn="{StaticResource DataGridPathCellStyle}">
                 <Setter Property="ToolTip">

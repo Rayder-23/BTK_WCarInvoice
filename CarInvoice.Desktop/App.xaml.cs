@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using CarInvoice.Core.Interfaces;
@@ -57,6 +59,88 @@ public partial class App : Application
 
     public static IServiceProvider Services => Host.Services;
 
+    // ── Single instance ──
+    private const string InstanceKey = "CarInvoice-ED2EFAF6-426F-4FB2-9CD1-4CBF3EAD1D7F";
+    private const string RestartedArg = "--restarted";
+    private static Mutex? _instanceMutex;
+    private static EventWaitHandle? _activateSignal;
+
+    [DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(int processId);
+
+    /// <summary>
+    /// True when this is the only CarInvoice for the current Windows user. A second copy instead asks the running
+    /// one to come to the front and exits — two copies would fight over the same database file.
+    /// </summary>
+    private bool AcquireSingleInstance(bool restarted)
+    {
+        _instanceMutex = new Mutex(false, $@"Local\{InstanceKey}");
+        bool owned;
+        try
+        {
+            // After "Restore from backup" the old process may still be closing: give it a moment.
+            owned = _instanceMutex.WaitOne(restarted ? TimeSpan.FromSeconds(20) : TimeSpan.Zero);
+        }
+        catch (AbandonedMutexException)
+        {
+            owned = true; // previous copy ended without releasing: ours now
+        }
+
+        _activateSignal = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{InstanceKey}-activate");
+        if (!owned)
+        {
+            AllowSetForegroundWindow(-1); // ASFW_ANY: let the running copy take the foreground
+            _activateSignal.Set();
+            _instanceMutex.Dispose();
+            _instanceMutex = null;
+            return false;
+        }
+
+        var listener = new Thread(() =>
+        {
+            try
+            {
+                while (_activateSignal.WaitOne())
+                    Dispatcher.BeginInvoke(BringMainWindowToFront);
+            }
+            catch (ObjectDisposedException)
+            {
+                // app exiting
+            }
+        })
+        { IsBackground = true, Name = "CarInvoice single-instance listener" };
+        listener.Start();
+        return true;
+    }
+
+    private void BringMainWindowToFront()
+    {
+        var window = MainWindow;
+        if (window is null) return;
+        if (!window.IsVisible) window.Show();
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+        window.Activate();
+        // Topmost toggle: reliably raises the window above others without keeping it pinned.
+        window.Topmost = true;
+        window.Topmost = false;
+        window.Focus();
+    }
+
+    /// <summary>Starts a fresh copy (it waits for this one to exit) and closes this one. Used after a restore.</summary>
+    public static void RestartApplication()
+    {
+        var exe = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(exe))
+        {
+            MessageBox.Show("Please start CarInvoice again.", "CarInvoice", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        else
+        {
+            Process.Start(new ProcessStartInfo { FileName = exe, Arguments = RestartedArg, UseShellExecute = false });
+        }
+        Current.Shutdown();
+    }
+
     /// <summary>
     /// Forces Shaken &amp; Washi Ai-iro onto Wpf.Ui Primary buttons so they ignore the Windows accent color.
     /// </summary>
@@ -72,6 +156,41 @@ public partial class App : Application
 
     protected override async void OnStartup(StartupEventArgs e)
     {
+        if (!AcquireSingleInstance(e.Args.Contains(RestartedArg)))
+        {
+            Shutdown(0);
+            return;
+        }
+
+        // Keep the desktop process alive on unexpected command/EF faults; surface them instead.
+        DispatcherUnhandledException += (_, args) =>
+        {
+            args.Handled = true;
+            CrashLog.Write("DispatcherUnhandledException", args.Exception);
+            MessageBox.Show(
+                $"Unexpected error:\n\n{args.Exception.Message}\n\n{args.Exception.InnerException?.Message}\n\nDetails: {CrashLog.LogPath}",
+                "CarInvoice",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            var ex = args.ExceptionObject as Exception;
+            CrashLog.Write($"AppDomain.UnhandledException (terminating={args.IsTerminating})", ex);
+            if (ex is null) return;
+            MessageBox.Show(
+                $"Unexpected error:\n\n{ex.Message}\n\n{ex.InnerException?.Message}",
+                "CarInvoice",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        };
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            args.SetObserved();
+            CrashLog.Write("TaskScheduler.UnobservedTaskException", args.Exception);
+            Debug.WriteLine($"Unobserved task exception: {args.Exception}");
+        };
+
         try
         {
             // Before any window: ComboBox wheel must not change selection when closed,
@@ -82,6 +201,11 @@ public partial class App : Application
             ApplyShakenWashiAccent();
 
             await DatabaseInitializer.InitializeAsync(Host.Services, createBackup: true);
+            if (DatabaseInitializer.LastBackupError is not null)
+                CrashLog.Write("Startup database backup failed (app continued without a new backup)", DatabaseInitializer.LastBackupError);
+            if (DatabaseInitializer.LegacyDatabaseWithoutHistory)
+                CrashLog.Write("Startup: database has tables but no migration history (very old install); schema left unchanged",
+                    new InvalidOperationException("__EFMigrationsHistory missing; migrations were not applied."));
 
             var word = Host.Services.GetRequiredService<IWordInvoiceGeneratorService>();
             var ecjWord = Host.Services.GetRequiredService<IEcjCertificateGeneratorService>();
@@ -95,12 +219,20 @@ public partial class App : Application
             var shippedTemplates = System.IO.Path.Combine(AppContext.BaseDirectory, "Templates");
             word.EnsureDefaultTemplate(shippedTemplates);
             var template = word.EnsureDefaultTemplate(templatesDir);
-            if (string.IsNullOrWhiteSpace(settings.TemplatePath) || !File.Exists(settings.TemplatePath))
+            // Migrate missing / stale DefaultInvoiceTemplate.docx (e.g. old flat placeholder
+            // still pointed at from a previous bin\Release path) to the managed LocalAppData copy.
+            if (ShouldResetManagedTemplate(
+                    settings.TemplatePath,
+                    WordInvoiceGeneratorService.TemplateFileName,
+                    word.IsCurrentTemplate))
                 settings.TemplatePath = template;
 
             ecjWord.EnsureDefaultTemplate(shippedTemplates);
             var ecjTemplate = ecjWord.EnsureDefaultTemplate(templatesDir);
-            if (string.IsNullOrWhiteSpace(settings.EcjTemplatePath) || !File.Exists(settings.EcjTemplatePath))
+            if (ShouldResetManagedTemplate(
+                    settings.EcjTemplatePath,
+                    EcjCertificateGeneratorService.TemplateFileName,
+                    ecjWord.IsCurrentTemplate))
                 settings.EcjTemplatePath = ecjTemplate;
 
             Directory.CreateDirectory(settings.OutputFolder);
@@ -117,10 +249,25 @@ public partial class App : Application
 
             base.OnStartup(e);
         }
+        catch (DatabaseMigrationException ex)
+        {
+            // Never run on a half-upgraded database: explain, point at the backup, and stop.
+            CrashLog.Write("Startup failure: database upgrade", ex);
+            MessageBox.Show(
+                "CarInvoice could not upgrade its database to this version, so it will not start (your data was not changed further).\n\n" +
+                $"{ex.Message}\n\n{ex.InnerException?.Message}\n\n" +
+                (ex.BackupPath is null ? "" : $"A copy of the database from before the upgrade is here:\n{ex.BackupPath}\n\n") +
+                $"Please send this log to support: {CrashLog.LogPath}",
+                "CarInvoice — database upgrade failed",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(-1);
+        }
         catch (Exception ex)
         {
+            CrashLog.Write("Startup failure", ex);
             MessageBox.Show(
-                $"CarInvoice failed to start:\n\n{ex.Message}\n\n{ex.InnerException?.Message}",
+                $"CarInvoice failed to start:\n\n{ex.Message}\n\n{ex.InnerException?.Message}\n\nDetails: {CrashLog.LogPath}",
                 "Startup Error",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
@@ -128,11 +275,61 @@ public partial class App : Application
         }
     }
 
-    protected override async void OnExit(ExitEventArgs e)
+    protected override void OnExit(ExitEventArgs e)
     {
-        await Host.StopAsync();
-        Host.Dispose();
+        // Never let a shutdown problem (host already stopped, DB handle busy, ...) surface as a crash dialog
+        // or a lost exception from an async void: log it and exit anyway. Bounded wait, off the UI thread.
+        try
+        {
+            if (!Task.Run(() => Host.StopAsync()).Wait(TimeSpan.FromSeconds(5)))
+                CrashLog.Write("OnExit", new TimeoutException("Host.StopAsync did not finish within 5 seconds."));
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write("OnExit: Host.StopAsync", ex);
+        }
+
+        try
+        {
+            Host.Dispose();
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write("OnExit: Host.Dispose", ex);
+        }
+
+        try
+        {
+            _instanceMutex?.ReleaseMutex();
+        }
+        catch (Exception)
+        {
+            // not owned / already released: nothing to do
+        }
+        _instanceMutex?.Dispose();
+        _activateSignal?.Dispose();
+
         base.OnExit(e);
+    }
+
+    /// <summary>
+    /// Reset when the saved path is missing, or it still uses the managed default
+    /// file name but the content is an outdated placeholder layout.
+    /// Leaves truly custom templates (different file name) alone.
+    /// </summary>
+    private static bool ShouldResetManagedTemplate(
+        string? savedPath,
+        string managedFileName,
+        Func<string, bool> isCurrent)
+    {
+        if (string.IsNullOrWhiteSpace(savedPath) || !File.Exists(savedPath))
+            return true;
+
+        var name = System.IO.Path.GetFileName(savedPath.Trim());
+        if (!name.Equals(managedFileName, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return !isCurrent(savedPath);
     }
 
     /// <summary>Copies RapidOCR ONNX models (Japanese) into LocalAppData.</summary>

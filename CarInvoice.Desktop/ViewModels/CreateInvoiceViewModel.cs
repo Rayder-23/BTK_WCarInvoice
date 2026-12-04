@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using CarInvoice.Core.DTOs;
 using CarInvoice.Core.Entities;
 using CarInvoice.Core.Interfaces;
+using CarInvoice.Core.Services;
 using CarInvoice.Desktop.Services;
 using CarInvoice.Desktop.Views;
 using Microsoft.Win32;
@@ -26,6 +27,13 @@ public partial class CreateInvoiceViewModel : ViewModelBase
     private readonly IDictionaryLearningService _dictionaryLearning;
     private bool _suppressConsigneeMirror;
     private bool _suppressChassisLookup;
+    private readonly Debouncer _chassisDebounce = new();
+
+    /// <summary>Pause after the last keystroke before the chassis lookup runs.</summary>
+    internal static TimeSpan ChassisLookupDelay { get; set; } = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>Asks the user to confirm the critical fields; replaceable in tests (no dialog).</summary>
+    internal Func<bool> ConfirmCriticalFields { get; set; }
 
     [ObservableProperty] private string _rawSourceText = string.Empty;
     [ObservableProperty] private string _chassisCode = string.Empty;
@@ -142,28 +150,29 @@ public partial class CreateInvoiceViewModel : ViewModelBase
         _settings = settings;
         _mailDraft = mailDraft;
         _dictionaryLearning = dictionaryLearning;
+        ConfirmCriticalFields = ConfirmCriticalFieldsDialog;
         ApplyDefaultCurrencyFromSettings(force: true);
         _ = RefreshFromDataStoresAsync();
     }
 
     /// <summary>Reload currency, bank profiles, and glossary-backed suggestions from DB/settings.</summary>
-    public async Task RefreshFromDataStoresAsync()
+    public Task RefreshFromDataStoresAsync() => RunSafeAsync("Refreshing lists", async () =>
     {
         await _settings.LoadAsync();
         // Keep the currency the user already picked on this form; only seed if empty
         ApplyDefaultCurrencyFromSettings(force: false);
         await LoadBankProfilesAsync();
         await LoadColorSuggestionsAsync();
-    }
+    });
 
     [RelayCommand]
-    private async Task LoadBankProfilesAsync()
+    private Task LoadBankProfilesAsync() => RunSafeAsync("Loading bank profiles", async () =>
     {
         BankProfiles.Clear();
         foreach (var profile in await _uow.BankProfiles.GetAllOrderedAsync())
             BankProfiles.Add(profile);
         SelectedBankProfile ??= BankProfiles.FirstOrDefault(b => b.IsDefault) ?? BankProfiles.FirstOrDefault();
-    }
+    });
 
     private async Task LoadColorSuggestionsAsync()
     {
@@ -173,6 +182,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
             .Select(g => g.EnglishTranslation?.Trim())
             .Where(t => !string.IsNullOrWhiteSpace(t))
             .Cast<string>()
+            .Select(t => t.ToUpperInvariant())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(t => t, StringComparer.OrdinalIgnoreCase);
 
@@ -219,14 +229,14 @@ public partial class CreateInvoiceViewModel : ViewModelBase
     {
         if (!string.IsNullOrWhiteSpace(value)) ChassisCodeWarning = false;
         RefreshVerificationPrompt();
-        _ = LookupChassisAsync();
+        ScheduleChassisLookup();
     }
 
     partial void OnChassisNumberChanged(string value)
     {
         if (!string.IsNullOrWhiteSpace(value)) ChassisNumberWarning = false;
         RefreshVerificationPrompt();
-        _ = LookupChassisAsync();
+        ScheduleChassisLookup();
     }
 
     partial void OnCustomerNameChanged(string value)
@@ -261,8 +271,25 @@ public partial class CreateInvoiceViewModel : ViewModelBase
         _suppressConsigneeMirror = false;
     }
 
+    /// <summary>Typing in the chassis fields: wait ~300 ms of quiet, and drop any lookup still running.</summary>
+    private void ScheduleChassisLookup()
+    {
+        if (_suppressChassisLookup) return;
+        _ = DebouncedChassisLookupAsync();
+    }
+
+    private async Task DebouncedChassisLookupAsync()
+    {
+        var (proceed, token) = await _chassisDebounce.WaitAsync(ChassisLookupDelay);
+        if (proceed)
+            await LookupChassisCoreAsync(token);
+    }
+
+    /// <summary>Explicit lookup (button / command): runs now and supersedes any pending one.</summary>
     [RelayCommand]
-    private async Task LookupChassisAsync()
+    private Task LookupChassisAsync() => LookupChassisCoreAsync(_chassisDebounce.Restart());
+
+    private async Task LookupChassisCoreAsync(CancellationToken ct)
     {
         if (_suppressChassisLookup) return;
 
@@ -277,51 +304,70 @@ public partial class CreateInvoiceViewModel : ViewModelBase
             return;
         }
 
-        var result = await _chassisParser.ParseAsync(raw);
-        _suppressChassisLookup = true;
-        try
+        // Runs fire-and-forget from the chassis fields' change handlers: errors must land in the status bar/log.
+        await RunSafeAsync("Chassis lookup", async () =>
         {
-            if (!string.IsNullOrWhiteSpace(result.ChassisCode) && string.IsNullOrWhiteSpace(ChassisCode))
-                ChassisCode = result.ChassisCode;
-            if (!string.IsNullOrWhiteSpace(result.ChassisNumber) && string.IsNullOrWhiteSpace(ChassisNumber))
-                ChassisNumber = result.ChassisNumber;
-        }
-        finally { _suppressChassisLookup = false; }
-
-        ChassisModelOptions.Clear();
-        RequiresModelSelection = result.RequiresModelSelection;
-
-        if (result.RequiresModelSelection)
-        {
-            foreach (var match in result.Lookup.Matches)
+            try
             {
-                ChassisModelOptions.Add(new ChassisModelOption
+                await _uow.ExclusiveAsync(() => ApplyChassisLookupAsync(raw, ct), ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                // superseded by a newer keystroke: not an error
+            }
+        });
+    }
+
+    private async Task ApplyChassisLookupAsync(string raw, CancellationToken ct)
+    {
+        {
+            var result = await _chassisParser.ParseAsync(raw, ct);
+            if (ct.IsCancellationRequested) return; // a newer lookup owns the form now
+            _suppressChassisLookup = true;
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(result.ChassisCode) && string.IsNullOrWhiteSpace(ChassisCode))
+                    ChassisCode = result.ChassisCode;
+                if (!string.IsNullOrWhiteSpace(result.ChassisNumber) && string.IsNullOrWhiteSpace(ChassisNumber))
+                    ChassisNumber = result.ChassisNumber;
+            }
+            finally { _suppressChassisLookup = false; }
+
+            ChassisModelOptions.Clear();
+            RequiresModelSelection = result.RequiresModelSelection;
+
+            if (result.RequiresModelSelection)
+            {
+                foreach (var match in result.Lookup.Matches)
                 {
-                    Lookup = match,
-                    DisplayLabel = match.DisplayLabel,
-                    IsRecommended = result.Lookup.RecommendedMatch is not null
-                                    && match.Id == result.Lookup.RecommendedMatch.Id
-                });
+                    ChassisModelOptions.Add(new ChassisModelOption
+                    {
+                        Lookup = match,
+                        DisplayLabel = match.DisplayLabel,
+                        IsRecommended = result.Lookup.RecommendedMatch is not null
+                                        && match.Id == result.Lookup.RecommendedMatch.Id
+                    });
+                }
+
+                LookupBadge = $"{result.Lookup.Matches.Count} models for {result.ChassisCode}";
+            }
+            else if (!string.IsNullOrWhiteSpace(result.SuggestedMake))
+            {
+                ApplyLookupDefaults(result.SuggestedMake!, result.SuggestedModel, result.SuggestedEngineCc,
+                    result.SuggestedFuelType, result.SuggestedBodyType, result.SuggestedDoors,
+                    result.SuggestedSeats, result.SuggestedEngineNumber);
+                LookupBadge = $"✓ {result.SuggestedMake} {result.SuggestedModel}";
+            }
+            else
+            {
+                LookupBadge = "No chassis code match in lookup table";
             }
 
-            LookupBadge = $"{result.Lookup.Matches.Count} models for {result.ChassisCode}";
+            HasDuplicate = result.IsDuplicate;
+            DuplicateWarning = result.DuplicateWarning;
+            if (result.ExistingVehicle is not null && string.IsNullOrWhiteSpace(HistoryNotes))
+                HistoryNotes = result.ExistingVehicle.HistoryNotes;
         }
-        else if (!string.IsNullOrWhiteSpace(result.SuggestedMake))
-        {
-            ApplyLookupDefaults(result.SuggestedMake!, result.SuggestedModel, result.SuggestedEngineCc,
-                result.SuggestedFuelType, result.SuggestedBodyType, result.SuggestedDoors,
-                result.SuggestedSeats, result.SuggestedEngineNumber);
-            LookupBadge = $"✓ {result.SuggestedMake} {result.SuggestedModel}";
-        }
-        else
-        {
-            LookupBadge = "No chassis code match in lookup table";
-        }
-
-        HasDuplicate = result.IsDuplicate;
-        DuplicateWarning = result.DuplicateWarning;
-        if (result.ExistingVehicle is not null && string.IsNullOrWhiteSpace(HistoryNotes))
-            HistoryNotes = result.ExistingVehicle.HistoryNotes;
     }
 
     [RelayCommand]
@@ -393,7 +439,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Paste parse error: {ex.Message}";
+            ReportError("Pasting email text", ex);
         }
         finally { IsBusy = false; }
     }
@@ -406,7 +452,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
             Filter = "Email files (*.msg;*.eml)|*.msg;*.eml|All files (*.*)|*.*",
             Title = "Select .msg or .eml file"
         };
-        if (dlg.ShowDialog() != true) return;
+        if (!FileDialogs.Show(dlg, FileDialogs.Email)) return;
 
         try
         {
@@ -419,7 +465,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Parse error: {ex.Message}";
+            ReportError("Reading email file", ex);
         }
         finally { IsBusy = false; }
     }
@@ -432,7 +478,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
             Filter = "Excel (*.xlsx)|*.xlsx",
             Title = "Import vehicle stock sheet"
         };
-        if (dlg.ShowDialog() != true) return;
+        if (!FileDialogs.Show(dlg, FileDialogs.Excel)) return;
 
         try
         {
@@ -449,7 +495,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Excel import error: {ex.Message}";
+            ReportError("Excel import", ex);
         }
         finally { IsBusy = false; }
     }
@@ -495,8 +541,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
     private async Task TranslateJapaneseAsync()
     {
         if (string.IsNullOrWhiteSpace(RawSourceText)) return;
-        IsBusy = true;
-        try
+        await RunSafeAsync("Translation", async () =>
         {
             RawSourceText = await _translator.TranslateAsync(RawSourceText, keepOriginalInParentheses: true);
             if (!string.IsNullOrWhiteSpace(HistoryNotes))
@@ -504,8 +549,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
             if (!string.IsNullOrWhiteSpace(ExteriorColor))
                 ExteriorColor = await _translator.TranslateAsync(ExteriorColor, false);
             StatusMessage = "Japanese terms translated.";
-        }
-        finally { IsBusy = false; }
+        }, showBusy: true);
     }
 
     [RelayCommand]
@@ -522,7 +566,8 @@ public partial class CreateInvoiceViewModel : ViewModelBase
                 return;
             }
 
-            var (_, _, invoice) = await PersistAsync(isDraft: true);
+            // Customer, vehicle and invoice are written in one transaction (all or nothing).
+            var (_, _, invoice) = await _uow.AtomicAsync(() => BuildInvoiceGraphAsync(isDraft: true));
             InvoiceNumber = invoice.InvoiceNumber;
             var learned = await LearnDictionariesAsync();
             SetStatus(
@@ -533,6 +578,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            CrashLog.Write("CreateInvoiceViewModel: Save", ex);
             SetStatus($"Save failed: {FormatException(ex)}", StatusSeverity.Error);
         }
         finally { IsBusy = false; }
@@ -551,7 +597,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
             if (!ValidateRequiredFieldsForGenerate())
                 return;
 
-            if (!ConfirmCriticalFieldsDialog())
+            if (!ConfirmCriticalFields())
             {
                 ShowGenerationActions = false;
                 SetStatus("Generation cancelled — edit the highlighted details and try again.", StatusSeverity.Warning);
@@ -559,28 +605,51 @@ public partial class CreateInvoiceViewModel : ViewModelBase
             }
 
             IsBusy = true;
-            var (customer, vehicle, invoice) = await PersistAsync(isDraft: false);
-            InvoiceNumber = invoice.InvoiceNumber;
             var bank = SelectedBankProfile
                        ?? await _uow.BankProfiles.GetDefaultAsync()
                        ?? BankProfiles.FirstOrDefault();
-            var request = BuildGenerationRequest(invoice, customer, vehicle, bank);
-            var path = await _word.GenerateAsync(request, _settings.TemplatePath, _settings.OutputFolder, openAfter);
-            invoice.GeneratedDocPath = path;
-            _uow.Invoices.Update(invoice);
-            await _uow.SaveChangesAsync();
+            var templatePath = _settings.TemplatePath;
+            var outputFolder = _settings.OutputFolder;
+
+            // The document is generated INSIDE the transaction and the rows are saved only after it exists:
+            // a failed generation commits nothing (no orphan invoice, no used-up invoice number).
+            string? path = null;
+            Invoice invoice;
+            try
+            {
+                (_, _, invoice) = await _uow.AtomicAsync(async () =>
+                {
+                    var graph = await BuildInvoiceGraphAsync(isDraft: false);
+                    var request = BuildGenerationRequest(graph.invoice, graph.customer, graph.vehicle, bank);
+                    path = await _word.GenerateAsync(request, templatePath, outputFolder, openAfter: false);
+                    graph.invoice.GeneratedDocPath = path;
+                    return graph;
+                });
+            }
+            catch
+            {
+                // Document written but the save failed: remove it so no file claims an invoice number that does not exist.
+                TryDeleteFile(path);
+                throw;
+            }
+
+            InvoiceNumber = invoice.InvoiceNumber;
             LastGeneratedPath = path;
             OnPropertyChanged(nameof(LastGeneratedPathDisplay));
             var learned = await LearnDictionariesAsync();
-            var ok = string.IsNullOrWhiteSpace(learned)
-                ? "Invoice generated successfully."
-                : $"Invoice generated successfully · {learned}";
-            SetStatus(ok, StatusSeverity.Success);
+            SetStatus(
+                string.IsNullOrWhiteSpace(learned)
+                    ? "Invoice generated successfully."
+                    : $"Invoice generated successfully · {learned}",
+                StatusSeverity.Success);
             ShowGenerationActions = true;
+            if (openAfter && path is not null)
+                RunSafe("Opening invoice", () => Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true }));
         }
         catch (Exception ex)
         {
             ShowGenerationActions = false;
+            CrashLog.Write("CreateInvoiceViewModel: Generate", ex);
             SetStatus($"Generate failed: {FormatException(ex)}", StatusSeverity.Error);
         }
         finally { IsBusy = false; }
@@ -596,11 +665,11 @@ public partial class CreateInvoiceViewModel : ViewModelBase
             return;
         }
 
-        Process.Start(new ProcessStartInfo
+        RunSafe("Opening invoice", () => Process.Start(new ProcessStartInfo
         {
             FileName = LastGeneratedPath,
             UseShellExecute = true
-        });
+        }));
     }
 
     [RelayCommand]
@@ -613,12 +682,12 @@ public partial class CreateInvoiceViewModel : ViewModelBase
             return;
         }
 
-        Process.Start(new ProcessStartInfo
+        RunSafe("Opening folder", () => Process.Start(new ProcessStartInfo
         {
             FileName = "explorer.exe",
             Arguments = $"/select,\"{LastGeneratedPath}\"",
             UseShellExecute = true
-        });
+        }));
     }
 
     /// <summary>
@@ -647,6 +716,32 @@ public partial class CreateInvoiceViewModel : ViewModelBase
         {
             VerificationPrompt =
                 $"Please fill the highlighted required fields before generating: {string.Join(", ", missing)}.";
+            ShowGenerationActions = false;
+            SetStatus(VerificationPrompt, StatusSeverity.Warning);
+            return false;
+        }
+
+        // Filled in, but is it plausible? Per-field format checks.
+        var problems = new List<string>();
+        if (InvoiceFieldValidator.ValidateChassisCode(ChassisCode) is { } codeProblem)
+        {
+            ChassisCodeWarning = true;
+            problems.Add(codeProblem);
+        }
+        if (InvoiceFieldValidator.ValidateChassisNumber(ChassisNumber) is { } numberProblem)
+        {
+            ChassisNumberWarning = true;
+            problems.Add(numberProblem);
+        }
+        if (InvoiceFieldValidator.ValidatePrice(PriceAmount) is { } priceProblem)
+        {
+            PriceFieldWarning = true;
+            problems.Add(priceProblem);
+        }
+
+        if (problems.Count > 0)
+        {
+            VerificationPrompt = "Please check the highlighted fields: " + string.Join(" ", problems);
             ShowGenerationActions = false;
             SetStatus(VerificationPrompt, StatusSeverity.Warning);
             return false;
@@ -714,7 +809,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
             var result = await _dictionaryLearning.LearnFromInvoiceAsync(
                 ChassisCode, Make, Model, EngineCapacityCc, BodyType, Doors, Seats, FuelType,
                 EngineNumber, ChassisNumber, ExteriorColor, HistoryNotes, RawSourceText);
-            RememberSuggestion(ColorSuggestions, ExteriorColor);
+            RememberSuggestion(ColorSuggestions, string.IsNullOrWhiteSpace(ExteriorColor) ? ExteriorColor : ExteriorColor.Trim().ToUpperInvariant());
             RememberSuggestion(BodyTypes, BodyType);
             RememberSuggestion(FuelTypes, FuelType);
             return result.StatusMessage;
@@ -728,6 +823,13 @@ public partial class CreateInvoiceViewModel : ViewModelBase
     [RelayCommand]
     private async Task CreateEmailDraftAsync()
     {
+        // The address is not printed on the invoice, so it is checked here rather than before Generate.
+        if (InvoiceFieldValidator.ValidateEmail(CustomerEmail) is { } emailProblem)
+        {
+            SetStatus(emailProblem + " Fix it in the pasted email / customer record, or clear it to pick a recipient in your mail app.", StatusSeverity.Warning);
+            return;
+        }
+
         try
         {
             if (string.IsNullOrWhiteSpace(LastGeneratedPath) || !File.Exists(LastGeneratedPath))
@@ -755,7 +857,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            StatusMessage = ex.Message;
+            ReportError("Creating email draft", ex);
         }
         finally { IsBusy = false; }
     }
@@ -789,7 +891,7 @@ public partial class CreateInvoiceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            StatusMessage = ex.Message;
+            ReportError("Reading dropped file", ex);
         }
         finally { IsBusy = false; }
     }
@@ -841,120 +943,128 @@ public partial class CreateInvoiceViewModel : ViewModelBase
             ConsigneeAddress = CustomerAddress;
     }
 
-    private async Task<(Customer customer, Vehicle vehicle, Invoice invoice)> PersistAsync(bool isDraft)
+    /// <summary>
+    /// Stages the customer (upsert), vehicle (upsert) and a new invoice in the change tracker WITHOUT saving.
+    /// Run it inside <see cref="IUnitOfWork.AtomicAsync{T}"/> so the three rows are committed together or not at all.
+    /// </summary>
+    private async Task<(Customer customer, Vehicle vehicle, Invoice invoice)> BuildInvoiceGraphAsync(bool isDraft)
     {
         if (string.IsNullOrWhiteSpace(ChassisNumber))
             throw new InvalidOperationException("Chassis number is required.");
         if (string.IsNullOrWhiteSpace(CustomerName))
             throw new InvalidOperationException("Customer name is required.");
 
-        var normalized = _chassisParser.Normalize(ChassisCode, ChassisNumber);
-
-        var customer = await _uow.Customers.FindByNameOrPhoneAsync(CustomerName)
-                       ?? await _uow.Customers.FindByNameOrPhoneAsync(CustomerPhone);
-        if (customer is null)
         {
-            customer = new Customer
+            var normalized = _chassisParser.Normalize(ChassisCode, ChassisNumber);
+
+            var customer = await _uow.Customers.FindByNameOrPhoneAsync(CustomerName)
+                           ?? await _uow.Customers.FindByNameOrPhoneAsync(CustomerPhone);
+            if (customer is null)
             {
-                FullName = CustomerName,
-                CompanyName = CompanyName,
-                Phone = CustomerPhone,
-                Email = CustomerEmail,
-                Address = CustomerAddress,
-                TaxOrNationalId = TaxOrNationalId
+                customer = new Customer
+                {
+                    FullName = CustomerName,
+                    CompanyName = CompanyName,
+                    Phone = CustomerPhone,
+                    Email = CustomerEmail,
+                    Address = CustomerAddress,
+                    TaxOrNationalId = TaxOrNationalId
+                };
+                await _uow.Customers.AddAsync(customer);
+            }
+            else
+            {
+                customer.Phone = string.IsNullOrWhiteSpace(CustomerPhone) ? customer.Phone : CustomerPhone;
+                customer.Email = string.IsNullOrWhiteSpace(CustomerEmail) ? customer.Email : CustomerEmail;
+                customer.Address = string.IsNullOrWhiteSpace(CustomerAddress) ? customer.Address : CustomerAddress;
+                customer.CompanyName = CompanyName ?? customer.CompanyName;
+                _uow.Customers.Update(customer);
+            }
+
+            var vehicle = await _uow.Vehicles.FindByChassisNumberAsync(ChassisNumber);
+            var isNewVehicle = vehicle is null;
+            vehicle ??= new Vehicle();
+
+            vehicle.StockNumber = StockNumber;
+            vehicle.ChassisCode = ChassisCode.ToUpperInvariant();
+            vehicle.ChassisNumber = ChassisNumber.Trim();
+            vehicle.FullChassisNormalized = normalized;
+            vehicle.Make = Make;
+            vehicle.Model = Model;
+            vehicle.GradeTrim = GradeTrim;
+            vehicle.ManufacturingYear = ManufacturingYear;
+            vehicle.EngineCapacityCc = EngineCapacityCc;
+            vehicle.EngineNumber = EngineNumber;
+            vehicle.ExteriorColor = ExteriorColor;
+            vehicle.FuelType = FuelType;
+            vehicle.Transmission = Transmission;
+            vehicle.Mileage = Mileage;
+            vehicle.MileageUnit = MileageUnit;
+            vehicle.Doors = Doors;
+            vehicle.Condition = Condition;
+            vehicle.Steering = Steering;
+            vehicle.Seats = Seats;
+            vehicle.BodyType = BodyType;
+            vehicle.UnladenWeightKg = UnladenWeightKg;
+            vehicle.AuctionGrade = AuctionGrade;
+            vehicle.HistoryNotes = HistoryNotes;
+            vehicle.UpdatedAt = DateTime.UtcNow;
+
+            // Values first, then tell the repository (Update may copy onto an already-tracked instance).
+            if (isNewVehicle)
+                await _uow.Vehicles.AddAsync(vehicle);
+            else
+                _uow.Vehicles.Update(vehicle);
+
+            if (IsConsigneeSameAsCustomer)
+            {
+                ConsigneeName = CustomerName;
+                ConsigneeAddress = CustomerAddress;
+            }
+
+            // Prefer user-entered number only when it is unused; otherwise allocate the next unique number.
+            // (Re-generating with a previous InvoiceNumber still filled used to hit UNIQUE and fail save.)
+            Currency = AppSettingsService.NormalizeCurrency(Currency);
+            EnsureCurrencyInList(Currency);
+            var number = await ResolveInvoiceNumberAsync();
+            var invoice = new Invoice
+            {
+                InvoiceNumber = number,
+                InvoiceDate = InvoiceDate == default ? DateTime.Today : InvoiceDate,
+                // New rows have no Id yet: link through the navigation so EF inserts them first in the same save.
+                CustomerId = customer.Id,
+                VehicleId = vehicle.Id,
+                Customer = customer.Id == 0 ? customer : null,
+                Vehicle = vehicle.Id == 0 ? vehicle : null,
+                DestinationPort = DestinationPort?.ToUpperInvariant(),
+                DestinationCountry = DestinationCountry?.ToUpperInvariant(),
+                IsConsigneeSameAsCustomer = IsConsigneeSameAsCustomer,
+                ConsigneeName = ConsigneeName,
+                ConsigneeAddress = ConsigneeAddress,
+                TradeTerm = TradeTerm,
+                PriceAmount = PriceAmount,
+                SalePrice = PriceAmount,
+                TaxAmount = TaxAmount,
+                AdditionalFees = AdditionalFees,
+                TotalAmount = TotalAmount,
+                Currency = Currency,
+                PaymentMethod = PaymentMethod,
+                Notes = InvoiceNotes,
+                // Only set FK — SelectedBankProfile is AsNoTracking; assigning the navigation
+                // makes EF try to INSERT a duplicate BankProfiles row (PK violation).
+                BankProfileId = SelectedBankProfile?.Id,
+                IsDraft = isDraft
             };
-            await _uow.Customers.AddAsync(customer);
+            await _uow.Invoices.AddAsync(invoice);
+            return (customer, vehicle, invoice);
         }
-        else
-        {
-            customer.Phone = string.IsNullOrWhiteSpace(CustomerPhone) ? customer.Phone : CustomerPhone;
-            customer.Email = string.IsNullOrWhiteSpace(CustomerEmail) ? customer.Email : CustomerEmail;
-            customer.Address = string.IsNullOrWhiteSpace(CustomerAddress) ? customer.Address : CustomerAddress;
-            customer.CompanyName = CompanyName ?? customer.CompanyName;
-            _uow.Customers.Update(customer);
-        }
+    }
 
-        await _uow.SaveChangesAsync();
-
-        var vehicle = await _uow.Vehicles.FindByChassisNumberAsync(ChassisNumber);
-        if (vehicle is null)
-        {
-            vehicle = new Vehicle();
-            await _uow.Vehicles.AddAsync(vehicle);
-        }
-        else
-        {
-            _uow.Vehicles.Update(vehicle);
-        }
-
-        vehicle.StockNumber = StockNumber;
-        vehicle.ChassisCode = ChassisCode.ToUpperInvariant();
-        vehicle.ChassisNumber = ChassisNumber.Trim();
-        vehicle.FullChassisNormalized = normalized;
-        vehicle.Make = Make;
-        vehicle.Model = Model;
-        vehicle.GradeTrim = GradeTrim;
-        vehicle.ManufacturingYear = ManufacturingYear;
-        vehicle.EngineCapacityCc = EngineCapacityCc;
-        vehicle.EngineNumber = EngineNumber;
-        vehicle.ExteriorColor = ExteriorColor;
-        vehicle.FuelType = FuelType;
-        vehicle.Transmission = Transmission;
-        vehicle.Mileage = Mileage;
-        vehicle.MileageUnit = MileageUnit;
-        vehicle.Doors = Doors;
-        vehicle.Condition = Condition;
-        vehicle.Steering = Steering;
-        vehicle.Seats = Seats;
-        vehicle.BodyType = BodyType;
-        vehicle.UnladenWeightKg = UnladenWeightKg;
-        vehicle.AuctionGrade = AuctionGrade;
-        vehicle.HistoryNotes = HistoryNotes;
-        vehicle.UpdatedAt = DateTime.UtcNow;
-
-        await _uow.SaveChangesAsync();
-
-        if (IsConsigneeSameAsCustomer)
-        {
-            ConsigneeName = CustomerName;
-            ConsigneeAddress = CustomerAddress;
-        }
-
-        // Prefer user-entered number only when it is unused; otherwise allocate the next unique number.
-        // (Re-generating with a previous InvoiceNumber still filled used to hit UNIQUE and fail save.)
-        Currency = AppSettingsService.NormalizeCurrency(Currency);
-        EnsureCurrencyInList(Currency);
-        var number = await ResolveInvoiceNumberAsync();
-        var invoice = new Invoice
-        {
-            InvoiceNumber = number,
-            InvoiceDate = InvoiceDate == default ? DateTime.Today : InvoiceDate,
-            CustomerId = customer.Id,
-            VehicleId = vehicle.Id,
-            DestinationPort = DestinationPort?.ToUpperInvariant(),
-            DestinationCountry = DestinationCountry?.ToUpperInvariant(),
-            IsConsigneeSameAsCustomer = IsConsigneeSameAsCustomer,
-            ConsigneeName = ConsigneeName,
-            ConsigneeAddress = ConsigneeAddress,
-            TradeTerm = TradeTerm,
-            PriceAmount = PriceAmount,
-            SalePrice = PriceAmount,
-            TaxAmount = TaxAmount,
-            AdditionalFees = AdditionalFees,
-            TotalAmount = TotalAmount,
-            Currency = Currency,
-            PaymentMethod = PaymentMethod,
-            Notes = InvoiceNotes,
-            // Only set FK — SelectedBankProfile is AsNoTracking; assigning the navigation
-            // makes EF try to INSERT a duplicate BankProfiles row (PK violation).
-            BankProfileId = SelectedBankProfile?.Id,
-            IsDraft = isDraft
-        };
-        await _uow.Invoices.AddAsync(invoice);
-        await _uow.SaveChangesAsync();
-        invoice.Customer = customer;
-        invoice.Vehicle = vehicle;
-        return (customer, vehicle, invoice);
+    private static void TryDeleteFile(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try { if (File.Exists(path)) File.Delete(path); }
+        catch (Exception ex) { CrashLog.Write("Removing document of a failed invoice save", ex); }
     }
 
     private async Task<string> ResolveInvoiceNumberAsync()
@@ -972,6 +1082,11 @@ public partial class CreateInvoiceViewModel : ViewModelBase
 
     private static string FormatException(Exception ex)
     {
+        // Known situations (file open in Word, duplicate key, locked DB...) get a plain-language sentence.
+        var friendly = ErrorText.Describe(ex);
+        if (!string.Equals(friendly, ex.Message.Trim(), StringComparison.Ordinal))
+            return friendly;
+
         var parts = new List<string> { ex.Message };
         for (var inner = ex.InnerException; inner is not null; inner = inner.InnerException)
             parts.Add(inner.Message);

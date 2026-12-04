@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CarInvoice.Core.Entities;
 using CarInvoice.Core.Interfaces;
+using CarInvoice.Desktop.Services;
 using Microsoft.Win32;
 
 namespace CarInvoice.Desktop.ViewModels;
@@ -27,19 +28,35 @@ public partial class VehiclesViewModel : ViewModelBase
     [RelayCommand]
     public async Task LoadAsync()
     {
-        IsBusy = true;
-        try
+        var version = ++_loadVersion;
+        await RunSafeAsync("Loading vehicles", async () =>
         {
             var list = await _uow.Vehicles.SearchAsync(SearchText);
+            if (version != _loadVersion) return; // a newer search finished / is running: don't overwrite it
             Vehicles.Clear();
             foreach (var v in list) Vehicles.Add(v);
-            StatusMessage = $"{Vehicles.Count} vehicle(s)";
-        }
-        finally { IsBusy = false; }
+            SetStatus($"{Vehicles.Count} vehicle(s)");
+        }, showBusy: true);
     }
 
     [RelayCommand]
     private async Task SearchAsync() => await LoadAsync();
+
+    private readonly Debouncer _searchDebounce = new();
+    private int _loadVersion;
+
+    /// <summary>Pause after the last keystroke before the list reloads.</summary>
+    internal static TimeSpan SearchDelay { get; set; } = TimeSpan.FromMilliseconds(300);
+
+    // Live search: reload ~300 ms after typing stops (Enter / Search still run immediately).
+    partial void OnSearchTextChanged(string value) => _ = DebouncedSearchAsync();
+
+    private async Task DebouncedSearchAsync()
+    {
+        var (proceed, _) = await _searchDebounce.WaitAsync(SearchDelay);
+        if (proceed)
+            await LoadAsync();
+    }
 
     [RelayCommand]
     private void ShowDetails(Vehicle? vehicle)
@@ -56,8 +73,13 @@ public partial class VehiclesViewModel : ViewModelBase
             Filter = "Excel (*.xlsx)|*.xlsx",
             FileName = $"vehicles_{DateTime.Now:yyyyMMdd}.xlsx"
         };
-        if (dlg.ShowDialog() != true) return;
-        await _excel.ExportVehiclesAsync(Vehicles, dlg.FileName);
-        StatusMessage = $"Exported to {dlg.FileName}";
+        if (!FileDialogs.Show(dlg, FileDialogs.Excel)) return;
+        var path = dlg.FileName;
+        var rows = Vehicles.ToList(); // snapshot on the UI thread, write the workbook off it
+        await RunSafeAsync("Vehicle export", async () =>
+        {
+            await Task.Run(() => _excel.ExportVehiclesAsync(rows, path));
+            SetStatus($"Exported to {path}", StatusSeverity.Success);
+        }, showBusy: true);
     }
 }

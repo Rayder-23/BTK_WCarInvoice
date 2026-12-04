@@ -14,6 +14,14 @@
         Foreground="{StaticResource TextPrimaryBrush}"
         FontFamily="{StaticResource BodyFont}"
         Loaded="OnLoaded">
+  <ui:FluentWindow.InputBindings>
+    <!-- Ctrl+1..5 jump between pages -->
+    <KeyBinding Gesture="Ctrl+1" Command="{Binding NavigateCommand}" CommandParameter="Create"/>
+    <KeyBinding Gesture="Ctrl+2" Command="{Binding NavigateCommand}" CommandParameter="Ecj"/>
+    <KeyBinding Gesture="Ctrl+3" Command="{Binding NavigateCommand}" CommandParameter="Vehicles"/>
+    <KeyBinding Gesture="Ctrl+4" Command="{Binding NavigateCommand}" CommandParameter="Invoices"/>
+    <KeyBinding Gesture="Ctrl+5" Command="{Binding NavigateCommand}" CommandParameter="Settings"/>
+  </ui:FluentWindow.InputBindings>
   <Grid Background="{StaticResource AppBackgroundBrush}">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
@@ -125,7 +133,12 @@
         </DockPanel>
       </Border>
 
-      <Border Grid.Column="1" Background="{StaticResource AppBackgroundBrush}" Padding="14,8,14,8">
+      <Grid Grid.Column="1">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <Border Grid.Row="0" Background="{StaticResource AppBackgroundBrush}" Padding="14,8,14,8">
         <ContentControl Content="{Binding CurrentPage}">
           <ContentControl.Resources>
             <DataTemplate DataType="{x:Type vm:CreateInvoiceViewModel}">
@@ -146,6 +159,29 @@
           </ContentControl.Resources>
         </ContentControl>
       </Border>
+      <!-- Thin busy bar for whichever page is working (load, import, export, OCR, generate) -->
+      <ProgressBar Grid.Row="0" VerticalAlignment="Top" Height="3" IsIndeterminate="True" IsHitTestVisible="False"
+                   Visibility="{Binding CurrentPage.IsBusy, Converter={StaticResource BoolToVis}}"/>
+      <!-- Shared action bar: Cancel for long operations (OCR, imports) and Undo after a delete, on every page.
+           Lives in its own row under the page so it never covers page controls (the page shrinks while it shows). -->
+      <StackPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,0,0,8">
+        <Border Background="#F0263238" CornerRadius="6" Padding="14,6" Margin="0,4,0,0"
+                Visibility="{Binding CurrentPage.CanCancelOperation, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="Working…" Foreground="White" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <ui:Button Content="Cancel" Icon="{ui:SymbolIcon Dismiss24}" Command="{Binding CurrentPage.CancelOperationCommand}"/>
+          </StackPanel>
+        </Border>
+        <Border Background="#F0263238" CornerRadius="6" Padding="14,6" Margin="0,4,0,0"
+                Visibility="{Binding CurrentPage.HasUndo, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{Binding CurrentPage.UndoText}" Foreground="White" VerticalAlignment="Center" Margin="0,0,12,0"
+                       MaxWidth="520" TextTrimming="CharacterEllipsis"/>
+            <ui:Button Content="Undo" Icon="{ui:SymbolIcon ArrowUndo24}" Appearance="Primary" Command="{Binding CurrentPage.UndoCommand}"/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+      </Grid>
     </Grid>
   </Grid>
 </ui:FluentWindow>

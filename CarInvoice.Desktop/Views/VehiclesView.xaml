@@ -24,7 +24,11 @@
           <TextBlock Text="SEARCH" Style="{StaticResource ToolbarCaptionStyle}"/>
           <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                    Margin="0,2,12,0"
-                   ToolTip="Search chassis, make, model…"/>
+                   ToolTip="Search chassis, make, model… (Enter to search)">
+            <TextBox.InputBindings>
+              <KeyBinding Key="Return" Command="{Binding SearchCommand}"/>
+            </TextBox.InputBindings>
+          </TextBox>
         </StackPanel>
       </DockPanel>
     </Border>
@@ -52,23 +56,23 @@
                                 ElementStyle="{StaticResource DataGridMonoCellStyle}"/>
             <DataGridTextColumn Header="NUMBER" Binding="{Binding ChassisNumber}" SortMemberPath="ChassisNumber" Width="100"
                                 ElementStyle="{StaticResource DataGridMonoCellStyle}"/>
-            <DataGridTextColumn Header="MAKE" Binding="{Binding Make}" SortMemberPath="Make" Width="90"
+            <DataGridTextColumn Header="MAKE" Binding="{Binding Make}" SortMemberPath="Make" Width="112"
                                 ElementStyle="{StaticResource DataGridCellTextStyle}"/>
             <DataGridTextColumn Header="MODEL" Binding="{Binding Model}" SortMemberPath="Model" Width="*"
-                                MinWidth="110" ElementStyle="{StaticResource DataGridCellTextStyle}"/>
-            <DataGridTextColumn Header="YEAR" Binding="{Binding ManufacturingYear}" SortMemberPath="ManufacturingYear" Width="64"
+                                MinWidth="150" ElementStyle="{StaticResource DataGridCellTextStyle}"/>
+            <DataGridTextColumn Header="YEAR" Binding="{Binding ManufacturingYear}" SortMemberPath="ManufacturingYear" Width="72"
                                 ElementStyle="{StaticResource DataGridNumericCellStyle}"
                                 HeaderStyle="{StaticResource DataGridNumericHeaderStyle}"/>
-            <DataGridTextColumn Header="MILEAGE" Binding="{Binding Mileage}" SortMemberPath="Mileage" Width="80"
+            <DataGridTextColumn Header="MILEAGE" Binding="{Binding Mileage}" SortMemberPath="Mileage" Width="96"
                                 ElementStyle="{StaticResource DataGridNumericCellStyle}"
                                 HeaderStyle="{StaticResource DataGridNumericHeaderStyle}"/>
-            <DataGridTextColumn Header="COLOR" Binding="{Binding ExteriorColor}" SortMemberPath="ExteriorColor" Width="88"
+            <DataGridTextColumn Header="COLOR" Binding="{Binding ExteriorColor}" SortMemberPath="ExteriorColor" Width="92"
                                 ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
-            <DataGridTextColumn Header="BODY" Binding="{Binding BodyType}" SortMemberPath="BodyType" Width="80"
+            <DataGridTextColumn Header="BODY" Binding="{Binding BodyType}" SortMemberPath="BodyType" Width="104"
                                 ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
-            <DataGridTextColumn Header="COND" Binding="{Binding Condition}" SortMemberPath="Condition" Width="64"
+            <DataGridTextColumn Header="COND" Binding="{Binding Condition}" SortMemberPath="Condition" Width="76"
                                 ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
-            <DataGridTextColumn Header="UPDATED" Binding="{Binding UpdatedAt, StringFormat=\{0:yyyy-MM-dd\}}" SortMemberPath="UpdatedAt" Width="96"
+            <DataGridTextColumn Header="UPDATED" Binding="{Binding UpdatedAt, StringFormat=\{0:yyyy-MM-dd\}}" SortMemberPath="UpdatedAt" Width="100"
                                 ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
           </DataGrid.Columns>
         </DataGrid>

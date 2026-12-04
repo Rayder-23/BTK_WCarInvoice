@@ -25,12 +25,20 @@ public partial class EcjView : UserControl
         if (!HasPdf(e))
             return;
 
-        var files = (string[]?)e.Data.GetData(DataFormats.FileDrop);
-        var pdf = files?.FirstOrDefault(f => f.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase));
-        if (pdf is null || !File.Exists(pdf))
-            return;
+        try
+        {
+            var files = (string[]?)e.Data.GetData(DataFormats.FileDrop);
+            var pdf = files?.FirstOrDefault(f => f.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase));
+            if (pdf is null || !File.Exists(pdf))
+                return;
 
-        await vm.LoadPdfAsync(pdf);
+            await vm.LoadPdfAsync(pdf);
+        }
+        catch (Exception ex)
+        {
+            // async void: an escaped exception here would take the whole process down.
+            vm.ReportError("Opening dropped PDF", ex);
+        }
     }
 
     private static bool HasPdf(DragEventArgs e)

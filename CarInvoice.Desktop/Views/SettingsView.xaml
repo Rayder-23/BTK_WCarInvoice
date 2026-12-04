@@ -13,7 +13,12 @@
                        Title="Dictionaries &amp; Settings"
                        Subtitle="Templates, documents, chassis lookups, and the offline Japanese glossary."/>
 
-      <ctrl:SectionHeader Eyebrow="WORKSPACE" Title="Templates &amp; Documents"/>
+      <Expander Style="{StaticResource SourceTextExpanderStyle}" IsExpanded="True" Margin="0,0,0,10"
+                HorizontalContentAlignment="Stretch">
+        <Expander.Header>
+          <ctrl:SectionHeader Eyebrow="WORKSPACE" Title="Templates &amp; Documents"/>
+        </Expander.Header>
+        <StackPanel>
       <Border Style="{StaticResource CardSurfaceStyle}" Margin="0,0,0,16" Padding="14">
         <StackPanel>
           <!-- Invoice template -->
@@ -135,7 +140,13 @@
                 <ToolTip Style="{StaticResource PathToolTipStyle}" Content="{Binding AppDataFolder}"/>
               </ui:Button.ToolTip>
             </ui:Button>
-            <ui:Button Content="Backup Now" Command="{Binding BackupNowCommand}" Appearance="Secondary"/>
+            <ui:Button Content="Backup Now" Command="{Binding BackupNowCommand}" Appearance="Secondary" Margin="0,0,8,0"/>
+            <ui:Button Content="Restore from Backup…" Icon="{ui:SymbolIcon ArrowCounterclockwise24}"
+                       Command="{Binding RestoreFromBackupCommand}" Appearance="Secondary" Margin="0,0,8,0"
+                       ToolTip="Replace all data with a backup file. A safety copy of the current data is taken first; the app restarts afterwards."/>
+            <ui:Button Content="Open crash log" Icon="{ui:SymbolIcon DocumentText24}"
+                       Command="{Binding OpenCrashLogCommand}" Appearance="Transparent"
+                       ToolTip="Error details to send to support (opens in Notepad)."/>
           </StackPanel>
 
           <TextBlock Text="Default Currency" Style="{StaticResource FieldLabelStyle}"
@@ -148,14 +159,21 @@
         </StackPanel>
       </Border>
       <ui:Button Content="Save Settings" Command="{Binding SaveSettingsCommand}" Appearance="Primary"
-                 HorizontalAlignment="Left" Margin="0,0,0,28"/>
+                 HorizontalAlignment="Left" Margin="0,0,0,12"/>
+        </StackPanel>
+      </Expander>
 
-      <ctrl:SectionHeader Eyebrow="BANK" Title="Bank Profiles"/>
+      <Expander Style="{StaticResource SourceTextExpanderStyle}" IsExpanded="False" Margin="0,0,0,10"
+                HorizontalContentAlignment="Stretch">
+        <Expander.Header>
+          <ctrl:SectionHeader Eyebrow="BANK" Title="Bank Profiles"/>
+        </Expander.Header>
+        <StackPanel>
       <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
         <ui:Button Content="Export to Excel (.xlsx)" Command="{Binding ExportBankExcelCommand}" Appearance="Secondary" Margin="0,0,8,0"/>
         <ui:Button Content="Import from Excel (.xlsx)" Command="{Binding ImportBankExcelCommand}" Appearance="Secondary"/>
       </StackPanel>
-      <Border Style="{StaticResource CardSurfaceStyle}" Margin="0,0,0,28" Padding="14">
+      <Border Style="{StaticResource CardSurfaceStyle}" Margin="0,0,0,12" Padding="14">
         <StackPanel>
           <DockPanel Margin="0,0,0,12">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -234,7 +252,15 @@
         </StackPanel>
       </Border>
 
-      <ctrl:SectionHeader Eyebrow="CHASSIS" Title="Chassis Code Dictionary"/>
+        </StackPanel>
+      </Expander>
+
+      <Expander Style="{StaticResource SourceTextExpanderStyle}" IsExpanded="False" Margin="0,0,0,10"
+                HorizontalContentAlignment="Stretch">
+        <Expander.Header>
+          <ctrl:SectionHeader Eyebrow="CHASSIS" Title="Chassis Code Dictionary"/>
+        </Expander.Header>
+        <StackPanel>
       <Border Style="{StaticResource CardSurfaceStyle}" Padding="12" Margin="0,0,0,10">
         <StackPanel>
           <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
@@ -244,18 +270,21 @@
           </StackPanel>
           <TextBlock Text="ADD ROW" Style="{StaticResource ToolbarCaptionStyle}" Margin="0,0,0,4"/>
           <StackPanel Orientation="Horizontal">
-            <TextBox Width="100" Margin="0,0,6,0" Text="{Binding NewChassisCode, UpdateSourceTrigger=PropertyChanged}"
-                     Style="{StaticResource ChassisTextBoxStyle}" FontSize="13" ToolTip="Code"/>
-            <TextBox Width="100" Margin="0,0,6,0" Text="{Binding NewMake, UpdateSourceTrigger=PropertyChanged}" ToolTip="Make"/>
-            <TextBox Width="140" Margin="0,0,6,0" Text="{Binding NewModel, UpdateSourceTrigger=PropertyChanged}" ToolTip="Model"/>
-            <TextBox Width="80" Margin="0,0,6,0" Text="{Binding NewEngineCc, UpdateSourceTrigger=PropertyChanged}"
-                     beh:NumericInput.Kind="Integer" ToolTip="Cc"/>
-            <TextBox Width="90" Margin="0,0,6,0" Text="{Binding NewFuel, UpdateSourceTrigger=PropertyChanged}" ToolTip="Fuel"/>
+            <ui:TextBox Width="110" Margin="0,0,6,0" PlaceholderText="Code" Text="{Binding NewChassisCode, UpdateSourceTrigger=PropertyChanged}"
+                        FontFamily="{StaticResource ChassisMonoFont}" FontWeight="SemiBold"/>
+            <ui:TextBox Width="110" Margin="0,0,6,0" PlaceholderText="Make" Text="{Binding NewMake, UpdateSourceTrigger=PropertyChanged}"/>
+            <ui:TextBox Width="150" Margin="0,0,6,0" PlaceholderText="Model" Text="{Binding NewModel, UpdateSourceTrigger=PropertyChanged}"/>
+            <ui:TextBox Width="80" Margin="0,0,6,0" PlaceholderText="Cc" Text="{Binding NewEngineCc, UpdateSourceTrigger=PropertyChanged}"
+                        beh:NumericInput.Kind="Integer"/>
+            <ui:TextBox Width="96" Margin="0,0,6,0" PlaceholderText="Fuel" Text="{Binding NewFuel, UpdateSourceTrigger=PropertyChanged}"/>
             <ui:Button Content="Add" Command="{Binding AddChassisCommand}" Appearance="Primary"/>
           </StackPanel>
         </StackPanel>
       </Border>
-      <Border Style="{StaticResource LedgerSurfaceStyle}" Margin="0,0,0,28" Height="280">
+      <ui:TextBox PlaceholderText="Filter chassis lookups (code, make, model, notes…)" Icon="{ui:SymbolIcon Search24}"
+                  Text="{Binding ChassisFilterText, UpdateSourceTrigger=PropertyChanged, Delay=200}"
+                  Width="360" HorizontalAlignment="Left" Margin="0,0,0,6"/>
+      <Border Style="{StaticResource LedgerSurfaceStyle}" Margin="0,0,0,12" Height="280">
         <DataGrid ItemsSource="{Binding ChassisLookups}" IsReadOnly="True"
                   FrozenColumnCount="1"
                   CanUserSortColumns="True"
@@ -264,20 +293,20 @@
           <DataGrid.Columns>
             <DataGridTextColumn Header="CODE" Binding="{Binding ChassisCode}" SortMemberPath="ChassisCode" Width="88"
                                 ElementStyle="{StaticResource DataGridMonoCellStyle}"/>
-            <DataGridTextColumn Header="MAKE" Binding="{Binding DefaultMake}" SortMemberPath="DefaultMake" Width="90"
+            <DataGridTextColumn Header="MAKE" Binding="{Binding DefaultMake}" SortMemberPath="DefaultMake" Width="112"
                                 ElementStyle="{StaticResource DataGridCellTextStyle}"/>
-            <DataGridTextColumn Header="MODEL" Binding="{Binding DefaultModel}" SortMemberPath="DefaultModel" Width="120"
+            <DataGridTextColumn Header="MODEL" Binding="{Binding DefaultModel}" SortMemberPath="DefaultModel" Width="170"
                                 ElementStyle="{StaticResource DataGridCellTextStyle}"/>
-            <DataGridTextColumn Header="SERIAL RANGE" Binding="{Binding SerialPrefixOrRange}" SortMemberPath="SerialPrefixOrRange" Width="110"
+            <DataGridTextColumn Header="SERIAL RANGE" Binding="{Binding SerialPrefixOrRange}" SortMemberPath="SerialPrefixOrRange" Width="118"
                                 ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
-            <DataGridTextColumn Header="CC" Binding="{Binding DefaultEngineCc}" SortMemberPath="DefaultEngineCc" Width="56"
+            <DataGridTextColumn Header="CC" Binding="{Binding DefaultEngineCc}" SortMemberPath="DefaultEngineCc" Width="68"
                                 ElementStyle="{StaticResource DataGridNumericCellStyle}"
                                 HeaderStyle="{StaticResource DataGridNumericHeaderStyle}"/>
-            <DataGridTextColumn Header="BODY" Binding="{Binding DefaultBodyType}" SortMemberPath="DefaultBodyType" Width="80"
+            <DataGridTextColumn Header="BODY" Binding="{Binding DefaultBodyType}" SortMemberPath="DefaultBodyType" Width="104"
                                 ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
-            <DataGridTextColumn Header="FUEL" Binding="{Binding DefaultFuelType}" SortMemberPath="DefaultFuelType" Width="72"
+            <DataGridTextColumn Header="FUEL" Binding="{Binding DefaultFuelType}" SortMemberPath="DefaultFuelType" Width="80"
                                 ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
-            <DataGridTextColumn Header="NOTES" Binding="{Binding Notes}" SortMemberPath="Notes" Width="*"
+            <DataGridTextColumn Header="NOTES" Binding="{Binding Notes}" SortMemberPath="Notes" Width="*" MinWidth="140"
                                 ElementStyle="{StaticResource DataGridMutedCellStyle}"/>
             <DataGridTemplateColumn Header="" Width="72" CanUserSort="False" CanUserResize="False">
               <DataGridTemplateColumn.CellTemplate>
@@ -293,7 +322,15 @@
         </DataGrid>
       </Border>
 
-      <ctrl:SectionHeader Eyebrow="GLOSSARY" Title="Japanese → English"/>
+        </StackPanel>
+      </Expander>
+
+      <Expander Style="{StaticResource SourceTextExpanderStyle}" IsExpanded="False" Margin="0,0,0,10"
+                HorizontalContentAlignment="Stretch">
+        <Expander.Header>
+          <ctrl:SectionHeader Eyebrow="GLOSSARY" Title="Japanese → English"/>
+        </Expander.Header>
+        <StackPanel>
       <Border Style="{StaticResource WarningBannerStyle}" Margin="0,0,0,10">
         <TextBlock Text="Unmapped auction terms can be added here anytime — no code changes required."
                    Style="{StaticResource BannerTextStyle}"
@@ -307,13 +344,16 @@
           </StackPanel>
           <TextBlock Text="ADD TERM" Style="{StaticResource ToolbarCaptionStyle}" Margin="0,0,0,4"/>
           <StackPanel Orientation="Horizontal">
-            <TextBox Width="140" Margin="0,0,6,0" Text="{Binding NewJapanese, UpdateSourceTrigger=PropertyChanged}" ToolTip="Japanese term"/>
-            <TextBox Width="200" Margin="0,0,6,0" Text="{Binding NewEnglish, UpdateSourceTrigger=PropertyChanged}" ToolTip="English"/>
+            <ui:TextBox Width="160" Margin="0,0,6,0" PlaceholderText="Japanese term" Text="{Binding NewJapanese, UpdateSourceTrigger=PropertyChanged}"/>
+            <ui:TextBox Width="220" Margin="0,0,6,0" PlaceholderText="English" Text="{Binding NewEnglish, UpdateSourceTrigger=PropertyChanged}"/>
             <ComboBox Width="160" Margin="0,0,6,0" ItemsSource="{Binding Categories}" SelectedItem="{Binding NewCategory}"/>
             <ui:Button Content="Add / Update" Command="{Binding AddGlossaryCommand}" Appearance="Primary"/>
           </StackPanel>
         </StackPanel>
       </Border>
+      <ui:TextBox PlaceholderText="Filter glossary (Japanese, English, category…)" Icon="{ui:SymbolIcon Search24}"
+                  Text="{Binding GlossaryFilterText, UpdateSourceTrigger=PropertyChanged, Delay=200}"
+                  Width="360" HorizontalAlignment="Left" Margin="0,0,0,6"/>
       <Border Style="{StaticResource LedgerSurfaceStyle}" Height="300">
         <DataGrid ItemsSource="{Binding Glossary}" IsReadOnly="True"
                   FrozenColumnCount="1"
@@ -340,8 +380,10 @@
           </DataGrid.Columns>
         </DataGrid>
       </Border>
+        </StackPanel>
+      </Expander>
 
-      <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource StatusMessageStyle}"/>
+      <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource StatusMessageStyle}" Margin="0,0,0,24"/>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

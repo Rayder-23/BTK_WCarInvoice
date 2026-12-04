@@ -694,6 +694,13 @@
     <Setter Property="VerticalAlignment" Value="Center"/>
     <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
     <Setter Property="Margin" Value="2,0"/>
+    <!-- Full text on hover when the column is too narrow (no tooltip for empty cells) -->
+    <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+    <Style.Triggers>
+      <Trigger Property="Text" Value="">
+        <Setter Property="ToolTip" Value="{x:Null}"/>
+      </Trigger>
+    </Style.Triggers>
   </Style>
 
   <Style x:Key="DataGridMonoCellStyle" TargetType="TextBlock" BasedOn="{StaticResource DataGridCellTextStyle}">

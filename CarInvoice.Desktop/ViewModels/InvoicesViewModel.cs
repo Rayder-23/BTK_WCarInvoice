@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CarInvoice.Core.Entities;
 using CarInvoice.Core.Interfaces;
+using CarInvoice.Desktop.Services;
 using Microsoft.Win32;
 
 namespace CarInvoice.Desktop.ViewModels;
@@ -27,29 +28,46 @@ public partial class InvoicesViewModel : ViewModelBase
     [RelayCommand]
     public async Task LoadAsync()
     {
-        IsBusy = true;
-        try
+        var version = ++_loadVersion;
+        await RunSafeAsync("Loading invoices", async () =>
         {
             var list = await _uow.Invoices.SearchAsync(SearchText);
+            if (version != _loadVersion) return; // a newer search finished / is running: don't overwrite it
             Invoices.Clear();
             foreach (var i in list) Invoices.Add(i);
-            StatusMessage = $"{Invoices.Count} invoice(s)";
-        }
-        finally { IsBusy = false; }
+            SetStatus($"{Invoices.Count} invoice(s)");
+        }, showBusy: true);
     }
 
     [RelayCommand]
     private async Task SearchAsync() => await LoadAsync();
+
+    private readonly Debouncer _searchDebounce = new();
+    private int _loadVersion;
+
+    /// <summary>Pause after the last keystroke before the list reloads.</summary>
+    internal static TimeSpan SearchDelay { get; set; } = TimeSpan.FromMilliseconds(300);
+
+    // Live search: reload ~300 ms after typing stops (Enter / Search still run immediately).
+    partial void OnSearchTextChanged(string value) => _ = DebouncedSearchAsync();
+
+    private async Task DebouncedSearchAsync()
+    {
+        var (proceed, _) = await _searchDebounce.WaitAsync(SearchDelay);
+        if (proceed)
+            await LoadAsync();
+    }
 
     [RelayCommand]
     private void OpenDocument(Invoice? invoice)
     {
         if (invoice?.GeneratedDocPath is null || !File.Exists(invoice.GeneratedDocPath))
         {
-            StatusMessage = "Document not found.";
+            SetStatus("Document not found (moved or deleted?).", StatusSeverity.Warning);
             return;
         }
-        Process.Start(new ProcessStartInfo { FileName = invoice.GeneratedDocPath, UseShellExecute = true });
+        RunSafe("Opening document", () =>
+            Process.Start(new ProcessStartInfo { FileName = invoice.GeneratedDocPath, UseShellExecute = true }));
     }
 
     [RelayCommand]
@@ -60,8 +78,13 @@ public partial class InvoicesViewModel : ViewModelBase
             Filter = "Excel (*.xlsx)|*.xlsx",
             FileName = $"invoice_ledger_{DateTime.Now:yyyyMMdd}.xlsx"
         };
-        if (dlg.ShowDialog() != true) return;
-        await _excel.ExportInvoicesAsync(Invoices, dlg.FileName);
-        StatusMessage = $"Ledger exported to {dlg.FileName}";
+        if (!FileDialogs.Show(dlg, FileDialogs.Excel)) return;
+        var path = dlg.FileName;
+        var rows = Invoices.ToList(); // snapshot on the UI thread, write the workbook off it
+        await RunSafeAsync("Ledger export", async () =>
+        {
+            await Task.Run(() => _excel.ExportInvoicesAsync(rows, path));
+            SetStatus($"Ledger exported to {path}", StatusSeverity.Success);
+        }, showBusy: true);
     }
 }
