@@ -278,6 +278,10 @@ public sealed class ExcelService : IExcelService
         return Task.CompletedTask;
     }
 
+    private sealed record ChassisImportRow(
+        int Row, string Code, string Make, string Model, string? Serial, string Label,
+        int? Cc, int? Doors, int? Seats, string? Notes, string? Fuel, string? Body, string? EngineNo);
+
     /// <inheritdoc />
     public async Task<DictionaryImportResult> ImportChassisLookupsAsync(
         string filePath,
@@ -285,30 +289,36 @@ public sealed class ExcelService : IExcelService
         CancellationToken ct = default)
     {
         var result = new DictionaryImportResult();
-        using var workbook = new XLWorkbook(filePath);
-        var sheet = workbook.Worksheets.First();
-        var headerRow = sheet.FirstRowUsed() ?? throw new InvalidOperationException("Worksheet is empty.");
-        var map = BuildExactHeaderMap(headerRow, ChassisLookupHeaders);
-        if (!map.ContainsKey("ChassisCode") || !map.ContainsKey("DefaultMake") || !map.ContainsKey("DefaultModel"))
-            throw new InvalidOperationException("Required columns: ChassisCode, DefaultMake, DefaultModel.");
+        // Reading + validating the workbook is the slow part and touches no database: run it off the caller's
+        // (UI) thread so the window stays responsive and Cancel can be clicked.
+        var rows = await Task.Run(() => ParseChassisRows(filePath, result, ct), ct);
+        ct.ThrowIfCancellationRequested();
 
-        foreach (var row in sheet.RowsUsed().Skip(1))
+        // One query for all existing rows instead of one per sheet row.
+        var existingRows = await repo.GetAllAsync(ct);
+        foreach (var r in rows)
         {
             ct.ThrowIfCancellationRequested();
-            var code = GetCell(row, map, "ChassisCode")?.ToUpperInvariant();
-            var make = GetCell(row, map, "DefaultMake");
-            var model = GetCell(row, map, "DefaultModel");
-            if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(make) || string.IsNullOrWhiteSpace(model))
-            {
-                result.Skipped++;
-                continue;
-            }
+            var existing = existingRows.FirstOrDefault(c =>
+                c.ChassisCode == r.Code &&
+                c.DefaultMake.Equals(r.Make, StringComparison.OrdinalIgnoreCase) &&
+                c.DefaultModel.Equals(r.Model, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(c.SerialPrefixOrRange, r.Serial, StringComparison.OrdinalIgnoreCase));
+            var isNew = existing is null;
+            existing ??= new ChassisCodeLookup { ChassisCode = r.Code, DefaultMake = r.Make, DefaultModel = r.Model };
 
-            var serial = GetCell(row, map, "SerialPrefixOrRange");
-            var existing = await repo.FindExactAsync(code, make, model, serial, ct);
-            if (existing is null)
+            existing.SerialPrefixOrRange = r.Serial;
+            existing.Notes = r.Notes;
+            if (r.Cc.HasValue) existing.DefaultEngineCc = r.Cc;
+            existing.DefaultFuelType = r.Fuel ?? existing.DefaultFuelType;
+            existing.DefaultBodyType = r.Body;
+            if (r.Doors.HasValue) existing.DefaultDoors = r.Doors;
+            if (r.Seats.HasValue) existing.DefaultSeats = r.Seats;
+            existing.DefaultEngineNumber = r.EngineNo;
+
+            // Values are set first, then the repository is told: Update() may copy onto an already-tracked instance.
+            if (isNew)
             {
-                existing = new ChassisCodeLookup { ChassisCode = code, DefaultMake = make, DefaultModel = model };
                 await repo.AddAsync(existing, ct);
                 result.Inserted++;
             }
@@ -316,22 +326,71 @@ public sealed class ExcelService : IExcelService
             {
                 repo.Update(existing);
                 result.Updated++;
+                result.UpdatedExisting.Add(r.Label);
             }
-
-            existing.SerialPrefixOrRange = serial;
-            existing.Notes = GetCell(row, map, "Notes");
-            if (int.TryParse(GetCell(row, map, "DefaultEngineCc")?.Replace(",", ""), out var cc))
-                existing.DefaultEngineCc = cc;
-            existing.DefaultFuelType = GetCell(row, map, "DefaultFuelType") ?? existing.DefaultFuelType;
-            existing.DefaultBodyType = GetCell(row, map, "DefaultBodyType");
-            if (int.TryParse(GetCell(row, map, "DefaultDoors"), out var doors))
-                existing.DefaultDoors = doors;
-            if (int.TryParse(GetCell(row, map, "DefaultSeats"), out var seats))
-                existing.DefaultSeats = seats;
-            existing.DefaultEngineNumber = GetCell(row, map, "DefaultEngineNo");
         }
 
         return result;
+    }
+
+    private static List<ChassisImportRow> ParseChassisRows(string filePath, DictionaryImportResult result, CancellationToken ct)
+    {
+        using var workbook = new XLWorkbook(filePath);
+        var sheet = workbook.Worksheets.First();
+        var headerRow = sheet.FirstRowUsed() ?? throw new InvalidOperationException("Worksheet is empty.");
+        var map = BuildExactHeaderMap(headerRow, ChassisLookupHeaders);
+        if (!map.ContainsKey("ChassisCode") || !map.ContainsKey("DefaultMake") || !map.ContainsKey("DefaultModel"))
+            throw new InvalidOperationException("Required columns: ChassisCode, DefaultMake, DefaultModel.");
+
+        // Same identity as the unique index (ChassisCode, Make, Model, Serial) so a repeated key inside the file
+        // is reported here instead of failing the whole save later.
+        var rows = new List<ChassisImportRow>();
+        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        var dataRows = 0;
+        foreach (var row in sheet.RowsUsed().Skip(1))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (IsBlankRow(row, map)) continue;
+            dataRows++;
+            var n = row.RowNumber();
+
+            var code = GetCell(row, map, "ChassisCode")?.ToUpperInvariant();
+            var make = GetCell(row, map, "DefaultMake");
+            var model = GetCell(row, map, "DefaultModel");
+            var missing = new List<string>();
+            if (string.IsNullOrWhiteSpace(code)) missing.Add("ChassisCode");
+            if (string.IsNullOrWhiteSpace(make)) missing.Add("DefaultMake");
+            if (string.IsNullOrWhiteSpace(model)) missing.Add("DefaultModel");
+            if (missing.Count > 0)
+            {
+                result.AddInvalid(n, "missing " + string.Join(", ", missing));
+                continue;
+            }
+
+            var serial = GetCell(row, map, "SerialPrefixOrRange");
+            var label = serial is null ? $"{code} {make} {model}" : $"{code} {make} {model} [{serial}]";
+            var key = $"{code}|{make!.ToUpperInvariant()}|{model!.ToUpperInvariant()}|{serial?.ToUpperInvariant()}";
+            if (seen.TryGetValue(key, out var firstRow))
+            {
+                result.AddDuplicate(n, firstRow, label);
+                continue;
+            }
+            seen[key] = n;
+
+            rows.Add(new ChassisImportRow(
+                n, code!, make, model, serial, label,
+                ParseIntCell(row, map, "DefaultEngineCc", result, allowThousands: true),
+                ParseIntCell(row, map, "DefaultDoors", result),
+                ParseIntCell(row, map, "DefaultSeats", result),
+                GetCell(row, map, "Notes"),
+                GetCell(row, map, "DefaultFuelType"),
+                GetCell(row, map, "DefaultBodyType"),
+                GetCell(row, map, "DefaultEngineNo")));
+        }
+
+        if (dataRows == 0)
+            result.Issues.Add("The sheet has no data rows.");
+        return rows;
     }
 
     /// <inheritdoc />
@@ -367,28 +426,25 @@ public sealed class ExcelService : IExcelService
         CancellationToken ct = default)
     {
         var result = new DictionaryImportResult();
-        using var workbook = new XLWorkbook(filePath);
-        var sheet = workbook.Worksheets.First();
-        var headerRow = sheet.FirstRowUsed() ?? throw new InvalidOperationException("Worksheet is empty.");
-        var map = BuildExactHeaderMap(headerRow, new[] { "JapaneseTerm", "EnglishTranslation", "Category" });
-        if (!map.ContainsKey("JapaneseTerm") || !map.ContainsKey("EnglishTranslation"))
-            throw new InvalidOperationException("Required columns: JapaneseTerm, EnglishTranslation.");
+        var rows = await Task.Run(() => ParseGlossaryRows(filePath, result, ct), ct);
+        ct.ThrowIfCancellationRequested();
 
-        foreach (var row in sheet.RowsUsed().Skip(1))
+        // The unique index on JapaneseTerm is case-sensitive (binary), so is this lookup.
+        var existingByTerm = new Dictionary<string, JapaneseTermGlossary>(StringComparer.Ordinal);
+        foreach (var g in await repo.GetAllAsync(ct))
+            existingByTerm.TryAdd(g.JapaneseTerm, g);
+
+        foreach (var (_, jp, en, category) in rows)
         {
             ct.ThrowIfCancellationRequested();
-            var jp = GetCell(row, map, "JapaneseTerm");
-            var en = GetCell(row, map, "EnglishTranslation");
-            if (string.IsNullOrWhiteSpace(jp) || string.IsNullOrWhiteSpace(en))
-            {
-                result.Skipped++;
-                continue;
-            }
+            var isNew = !existingByTerm.TryGetValue(jp, out var existing);
+            existing ??= new JapaneseTermGlossary { JapaneseTerm = jp };
 
-            var existing = await repo.FindByJapaneseTermAsync(jp, ct);
-            if (existing is null)
+            existing.EnglishTranslation = en;
+            existing.Category = category ?? "Grade/Spec";
+
+            if (isNew)
             {
-                existing = new JapaneseTermGlossary { JapaneseTerm = jp };
                 await repo.AddAsync(existing, ct);
                 result.Inserted++;
             }
@@ -396,13 +452,56 @@ public sealed class ExcelService : IExcelService
             {
                 repo.Update(existing);
                 result.Updated++;
+                result.UpdatedExisting.Add(jp);
             }
-
-            existing.EnglishTranslation = en;
-            existing.Category = GetCell(row, map, "Category") ?? "Grade/Spec";
         }
 
         return result;
+    }
+
+    private static List<(int Row, string Japanese, string English, string? Category)> ParseGlossaryRows(
+        string filePath, DictionaryImportResult result, CancellationToken ct)
+    {
+        using var workbook = new XLWorkbook(filePath);
+        var sheet = workbook.Worksheets.First();
+        var headerRow = sheet.FirstRowUsed() ?? throw new InvalidOperationException("Worksheet is empty.");
+        var map = BuildExactHeaderMap(headerRow, new[] { "JapaneseTerm", "EnglishTranslation", "Category" });
+        if (!map.ContainsKey("JapaneseTerm") || !map.ContainsKey("EnglishTranslation"))
+            throw new InvalidOperationException("Required columns: JapaneseTerm, EnglishTranslation.");
+
+        var rows = new List<(int, string, string, string?)>();
+        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        var dataRows = 0;
+        foreach (var row in sheet.RowsUsed().Skip(1))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (IsBlankRow(row, map)) continue;
+            dataRows++;
+            var n = row.RowNumber();
+
+            var jp = GetCell(row, map, "JapaneseTerm");
+            var en = GetCell(row, map, "EnglishTranslation");
+            var missing = new List<string>();
+            if (string.IsNullOrWhiteSpace(jp)) missing.Add("JapaneseTerm");
+            if (string.IsNullOrWhiteSpace(en)) missing.Add("EnglishTranslation");
+            if (missing.Count > 0)
+            {
+                result.AddInvalid(n, "missing " + string.Join(", ", missing));
+                continue;
+            }
+
+            if (seen.TryGetValue(jp!, out var firstRow))
+            {
+                result.AddDuplicate(n, firstRow, jp!);
+                continue;
+            }
+            seen[jp!] = n;
+            rows.Add((n, jp!, en!, GetCell(row, map, "Category")));
+        }
+
+        if (dataRows == 0)
+            result.Issues.Add("The sheet has no data rows.");
+        return rows;
     }
 
     /// <inheritdoc />
@@ -446,6 +545,13 @@ public sealed class ExcelService : IExcelService
         return Task.CompletedTask;
     }
 
+    private static readonly string[] BankHeaders =
+    {
+        "ProfileName", "IsDefault", "BankName", "AccountHolderName", "AccountNumber",
+        "BranchName", "BranchCode", "BranchAddress", "SwiftCode",
+        "IntermediaryBankName", "IntermediaryCountry", "IntermediaryBranch", "IntermediarySwiftCode"
+    };
+
     /// <inheritdoc />
     public async Task<DictionaryImportResult> ImportBankProfilesAsync(
         string filePath,
@@ -453,35 +559,33 @@ public sealed class ExcelService : IExcelService
         CancellationToken ct = default)
     {
         var result = new DictionaryImportResult();
-        using var workbook = new XLWorkbook(filePath);
-        var sheet = workbook.Worksheets.First();
-        var headerRow = sheet.FirstRowUsed() ?? throw new InvalidOperationException("Worksheet is empty.");
-        var map = BuildExactHeaderMap(headerRow, new[]
-        {
-            "ProfileName", "IsDefault", "BankName", "AccountHolderName", "AccountNumber",
-            "BranchName", "BranchCode", "BranchAddress", "SwiftCode",
-            "IntermediaryBankName", "IntermediaryCountry", "IntermediaryBranch", "IntermediarySwiftCode"
-        });
-        if (!map.ContainsKey("ProfileName") || !map.ContainsKey("BankName"))
-            throw new InvalidOperationException("Required columns: ProfileName, BankName.");
+        var rows = await Task.Run(() => ParseBankRows(filePath, result, ct), ct);
+        ct.ThrowIfCancellationRequested();
 
         var all = await repo.GetAllAsync(ct);
-        foreach (var row in sheet.RowsUsed().Skip(1))
+        foreach (var r in rows)
         {
             ct.ThrowIfCancellationRequested();
-            var name = GetCell(row, map, "ProfileName");
-            var bank = GetCell(row, map, "BankName");
-            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(bank))
-            {
-                result.Skipped++;
-                continue;
-            }
+            var name = r["ProfileName"]!;
+            var existing = all.FirstOrDefault(b => b.ProfileName.Equals(name, StringComparison.OrdinalIgnoreCase));
+            var isNew = existing is null;
+            existing ??= new BankProfile { ProfileName = name };
 
-            var existing = all.FirstOrDefault(b =>
-                b.ProfileName.Equals(name, StringComparison.OrdinalIgnoreCase));
-            if (existing is null)
+            existing.BankName = r["BankName"]!;
+            existing.IsDefault = r["IsDefault"] == "1";
+            existing.AccountHolderName = r["AccountHolderName"] ?? existing.AccountHolderName;
+            existing.AccountNumber = r["AccountNumber"] ?? existing.AccountNumber;
+            existing.BranchName = r["BranchName"] ?? existing.BranchName;
+            existing.BranchCode = r["BranchCode"] ?? existing.BranchCode;
+            existing.BranchAddress = r["BranchAddress"] ?? existing.BranchAddress;
+            existing.SwiftCode = r["SwiftCode"] ?? existing.SwiftCode;
+            existing.IntermediaryBankName = r["IntermediaryBankName"];
+            existing.IntermediaryCountry = r["IntermediaryCountry"];
+            existing.IntermediaryBranch = r["IntermediaryBranch"];
+            existing.IntermediarySwiftCode = r["IntermediarySwiftCode"];
+
+            if (isNew)
             {
-                existing = new BankProfile { ProfileName = name };
                 await repo.AddAsync(existing, ct);
                 all.Add(existing);
                 result.Inserted++;
@@ -490,23 +594,73 @@ public sealed class ExcelService : IExcelService
             {
                 repo.Update(existing);
                 result.Updated++;
+                result.UpdatedExisting.Add(name);
             }
-
-            existing.BankName = bank;
-            existing.IsDefault = ParseBool(GetCell(row, map, "IsDefault"));
-            existing.AccountHolderName = GetCell(row, map, "AccountHolderName") ?? existing.AccountHolderName;
-            existing.AccountNumber = GetCell(row, map, "AccountNumber") ?? existing.AccountNumber;
-            existing.BranchName = GetCell(row, map, "BranchName") ?? existing.BranchName;
-            existing.BranchCode = GetCell(row, map, "BranchCode") ?? existing.BranchCode;
-            existing.BranchAddress = GetCell(row, map, "BranchAddress") ?? existing.BranchAddress;
-            existing.SwiftCode = GetCell(row, map, "SwiftCode") ?? existing.SwiftCode;
-            existing.IntermediaryBankName = GetCell(row, map, "IntermediaryBankName");
-            existing.IntermediaryCountry = GetCell(row, map, "IntermediaryCountry");
-            existing.IntermediaryBranch = GetCell(row, map, "IntermediaryBranch");
-            existing.IntermediarySwiftCode = GetCell(row, map, "IntermediarySwiftCode");
         }
 
         return result;
+    }
+
+    /// <summary>Validated rows as header → value (IsDefault normalised to "1"/"0").</summary>
+    private static List<Dictionary<string, string?>> ParseBankRows(string filePath, DictionaryImportResult result, CancellationToken ct)
+    {
+        using var workbook = new XLWorkbook(filePath);
+        var sheet = workbook.Worksheets.First();
+        var headerRow = sheet.FirstRowUsed() ?? throw new InvalidOperationException("Worksheet is empty.");
+        var map = BuildExactHeaderMap(headerRow, BankHeaders);
+        if (!map.ContainsKey("ProfileName") || !map.ContainsKey("BankName"))
+            throw new InvalidOperationException("Required columns: ProfileName, BankName.");
+
+        var rows = new List<Dictionary<string, string?>>();
+        var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        int? defaultRow = null;
+        var dataRows = 0;
+        foreach (var row in sheet.RowsUsed().Skip(1))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (IsBlankRow(row, map)) continue;
+            dataRows++;
+            var n = row.RowNumber();
+
+            var name = GetCell(row, map, "ProfileName");
+            var bank = GetCell(row, map, "BankName");
+            var missing = new List<string>();
+            if (string.IsNullOrWhiteSpace(name)) missing.Add("ProfileName");
+            if (string.IsNullOrWhiteSpace(bank)) missing.Add("BankName");
+            if (missing.Count > 0)
+            {
+                result.AddInvalid(n, "missing " + string.Join(", ", missing));
+                continue;
+            }
+
+            if (seen.TryGetValue(name!, out var firstRow))
+            {
+                result.AddDuplicate(n, firstRow, name!);
+                continue;
+            }
+            seen[name!] = n;
+
+            var isDefault = ParseBool(GetCell(row, map, "IsDefault"));
+            if (isDefault && defaultRow is not null)
+            {
+                result.AddWarning(n, $"\"{name}\" is also marked IsDefault (row {defaultRow} already is) — imported as non-default.");
+                isDefault = false;
+            }
+            else if (isDefault)
+            {
+                defaultRow = n;
+            }
+
+            var values = new Dictionary<string, string?>(StringComparer.Ordinal);
+            foreach (var h in BankHeaders)
+                values[h] = GetCell(row, map, h);
+            values["IsDefault"] = isDefault ? "1" : "0";
+            rows.Add(values);
+        }
+
+        if (dataRows == 0)
+            result.Issues.Add("The sheet has no data rows.");
+        return rows;
     }
 
     /// <inheritdoc />
@@ -575,6 +729,25 @@ public sealed class ExcelService : IExcelService
         if (!map.TryGetValue(field, out var col)) return null;
         var value = row.Cell(col).GetFormattedString()?.Trim();
         return string.IsNullOrWhiteSpace(value) ? null : value;
+    }
+
+    /// <summary>True when every mapped column of the row is empty (stray formatting, spacer rows).</summary>
+    private static bool IsBlankRow(IXLRow row, Dictionary<string, int> map)
+        => map.Keys.All(k => GetCell(row, map, k) is null);
+
+    /// <summary>Reads an optional whole number; a non-numeric / negative value is reported and ignored.</summary>
+    private static int? ParseIntCell(
+        IXLRow row, Dictionary<string, int> map, string field, DictionaryImportResult result, bool allowThousands = false)
+    {
+        var raw = GetCell(row, map, field);
+        if (raw is null) return null;
+        var digits = allowThousands ? raw.Replace(",", "") : raw;
+        if (int.TryParse(digits, System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out var value) && value >= 0)
+            return value;
+
+        result.AddWarning(row.RowNumber(), $"{field} \"{raw}\" is not a valid number — left unchanged.");
+        return null;
     }
 
     private static bool ParseBool(string? value)

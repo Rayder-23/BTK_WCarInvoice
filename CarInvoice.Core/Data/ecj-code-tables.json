@@ -1,7 +1,7 @@
 {
   "defaultNote": "[TOYAMA] Export-scheduled notification. The owner who filed this export-scheduled notification must return this certificate to the nearest Transport Branch within 15 days after its validity expires if the vehicle has not been exported.",
-  "defaultAuthorityLine": "Director-General of the District Transport Bureau or Director-General of the Transport Branch of the District Transport Bureau, Ministry of Land, Infrastructure, Transport and Tourism, Japan",
-  "defaultTransportBranchDirector": "Director-General of the Transport Branch of the District Transport Bureau, Ministry of Land, Infrastructure, Transport and Tourism, Japan",
+  "defaultAuthorityLine": "Director-General of the District Transport Bureau or",
+  "defaultTransportBranchDirector": "Director-General of the Transport Branch of the District Transport Bureau,",
   "noteBranchPrefixes": {
     "富山": "[TOYAMA]",
     "Toyama": "[TOYAMA]",

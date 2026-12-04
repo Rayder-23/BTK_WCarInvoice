@@ -52,6 +52,12 @@ public sealed class EcjCertificateGeneratorService : IEcjCertificateGeneratorSer
             yield return Path.Combine(parent, "Templates", TemplateFileName);
     }
 
+    /// <inheritdoc />
+    public bool IsCurrentTemplate(string templatePath)
+        => !string.IsNullOrWhiteSpace(templatePath)
+           && File.Exists(templatePath)
+           && TemplateLooksCurrent(templatePath);
+
     private static bool TemplateLooksCurrent(string path)
     {
         try
@@ -62,14 +68,17 @@ public sealed class EcjCertificateGeneratorService : IEcjCertificateGeneratorSer
             using var stream = entry.Open();
             using var reader = new StreamReader(stream);
             var xml = reader.ReadToEnd();
-            // Require the ZRR80 table layout — older flat placeholder templates must be replaced.
+            // Require the ZRR80 table layout + a full Word namespace set.
+            // ElementTree-rewritten templates dropped most xmlns:* decls and triggered repair.
             return xml.Contains("<w:tbl", StringComparison.Ordinal)
                    && xml.Contains("{{CertificateNo}}", StringComparison.Ordinal)
                    && xml.Contains("{{ChassisNo}}", StringComparison.Ordinal)
                    && xml.Contains("{{ExportScheduledDay}}", StringComparison.Ordinal)
                    && xml.Contains("{{RegistrationNo}}", StringComparison.Ordinal)
                    && xml.Contains("{{Note}}", StringComparison.Ordinal)
-                   && xml.Contains("{{TransportBranchDirector}}", StringComparison.Ordinal);
+                   && xml.Contains("{{TransportBranchDirector}}", StringComparison.Ordinal)
+                   && xml.Contains("xmlns:w14=", StringComparison.Ordinal)
+                   && xml.Contains("xmlns:r=", StringComparison.Ordinal);
         }
         catch
         {
@@ -140,7 +149,17 @@ public sealed class EcjCertificateGeneratorService : IEcjCertificateGeneratorSer
                 : certificate.TransportBranchDirector,
         };
 
-        MiniWord.SaveAsByTemplate(outputPath, templatePath, values);
+        try
+        {
+            MiniWord.SaveAsByTemplate(outputPath, templatePath, values);
+        }
+        catch
+        {
+            // MiniWord creates the output file before reading the template: never leave an empty / partial
+            // .docx behind when it fails (e.g. template open in Word), or the retry gets a renamed file.
+            try { if (File.Exists(outputPath)) File.Delete(outputPath); } catch { /* best effort */ }
+            throw;
+        }
 
         if (openAfter)
         {

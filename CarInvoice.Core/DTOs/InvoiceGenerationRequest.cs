@@ -2,7 +2,7 @@ namespace CarInvoice.Core.DTOs;
 
 /// <summary>
 /// Payload used to fill Word invoice template MiniWord {{Tag}} placeholders.
-/// Tags match MDK-style export invoice layout.
+/// Tags match the general MDK-style export invoice layout.
 /// </summary>
 public class InvoiceGenerationRequest
 {

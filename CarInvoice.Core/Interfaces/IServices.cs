@@ -87,20 +87,102 @@ public interface IExcelService
     void WriteChassisLookupSampleTemplate(string filePath);
 }
 
-/// <summary>Summary for dictionary Excel upserts.</summary>
+/// <summary>
+/// Summary for dictionary Excel upserts. Invalid rows and rows repeated inside the file are skipped and
+/// listed (never thrown); rows that match something already in the database are upserted and listed too.
+/// </summary>
 public class DictionaryImportResult
 {
+    private const int MaxIssueLines = 25;
+    private const int MaxExistingSamples = 10;
+
     public int Inserted { get; set; }
+
+    /// <summary>Rows that matched a row already in the database and updated it.</summary>
     public int Updated { get; set; }
-    public int Skipped { get; set; }
-    public string Summary => $"Imported {Inserted} new, updated {Updated} existing"
-                             + (Skipped > 0 ? $", skipped {Skipped}" : string.Empty);
+
+    /// <summary>Rows with missing required values.</summary>
+    public int InvalidRows { get; set; }
+
+    /// <summary>Later rows repeating a key that appeared earlier in the same file (first row wins).</summary>
+    public int DuplicateRowsInFile { get; set; }
+
+    /// <summary>Rows imported with a value ignored (e.g. a non-numeric engine size).</summary>
+    public int Warnings { get; set; }
+
+    public int Skipped => InvalidRows + DuplicateRowsInFile;
+
+    /// <summary>One line per invalid / duplicate / warning row ("Row 7: ...").</summary>
+    public List<string> Issues { get; } = new();
+
+    /// <summary>Keys of rows that already existed in the database (these were updated).</summary>
+    public List<string> UpdatedExisting { get; } = new();
+
+    public bool HasIssues => Skipped > 0 || Warnings > 0 || Issues.Count > 0;
+
+    public void AddInvalid(int row, string reason)
+    {
+        InvalidRows++;
+        Issues.Add($"Row {row}: {reason} — skipped.");
+    }
+
+    public void AddDuplicate(int row, int firstRow, string key)
+    {
+        DuplicateRowsInFile++;
+        Issues.Add($"Row {row}: duplicate of row {firstRow} ({key}) in this file — skipped.");
+    }
+
+    public void AddWarning(int row, string text)
+    {
+        Warnings++;
+        Issues.Add($"Row {row}: {text}");
+    }
+
+    public string Summary
+    {
+        get
+        {
+            var text = $"Imported {Inserted} new, updated {Updated} existing";
+            if (Skipped > 0)
+            {
+                var parts = new List<string>();
+                if (InvalidRows > 0) parts.Add($"{InvalidRows} invalid");
+                if (DuplicateRowsInFile > 0) parts.Add($"{DuplicateRowsInFile} duplicate in file");
+                text += $", skipped {Skipped} ({string.Join(", ", parts)})";
+            }
+            if (Warnings > 0)
+                text += $", {Warnings} warning(s)";
+            return text;
+        }
+    }
+
+    /// <summary>Multi-line report of everything that was skipped, ignored or already in the database.</summary>
+    public string Details
+    {
+        get
+        {
+            var lines = new List<string>();
+            lines.AddRange(Issues.Take(MaxIssueLines));
+            if (Issues.Count > MaxIssueLines)
+                lines.Add($"…and {Issues.Count - MaxIssueLines} more.");
+            if (UpdatedExisting.Count > 0)
+            {
+                var sample = string.Join(", ", UpdatedExisting.Take(MaxExistingSamples));
+                var more = UpdatedExisting.Count > MaxExistingSamples
+                    ? $" …and {UpdatedExisting.Count - MaxExistingSamples} more" : string.Empty;
+                lines.Add($"Already in the database (updated, not duplicated): {sample}{more}.");
+            }
+            return string.Join(Environment.NewLine, lines);
+        }
+    }
 }
 
 /// <summary>Generates Word .docx invoices from a MiniWord template.</summary>
 public interface IWordInvoiceGeneratorService
 {
     string EnsureDefaultTemplate(string templatesDirectory);
+    /// <summary>True when <paramref name="templatePath"/> is the current MDK-style default layout.</summary>
+    bool IsCurrentTemplate(string templatePath);
     Task<string> GenerateAsync(InvoiceGenerationRequest request, string templatePath, string outputDirectory, bool openAfter = false, CancellationToken ct = default);
 }
 
@@ -131,6 +213,8 @@ public interface IEcjCertificateService
 public interface IEcjCertificateGeneratorService
 {
     string EnsureDefaultTemplate(string templatesDirectory);
+    /// <summary>True when <paramref name="templatePath"/> is the current ZRR80 table layout.</summary>
+    bool IsCurrentTemplate(string templatePath);
     Task<string> GenerateAsync(EcjCertificate certificate, string templatePath, string outputDirectory, bool openAfter = false, CancellationToken ct = default);
 }
 

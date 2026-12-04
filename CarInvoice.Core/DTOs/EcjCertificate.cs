@@ -2,7 +2,7 @@ namespace CarInvoice.Core.DTOs;
 
 /// <summary>
 /// English Export Certificate (ECJ) fields matching the MiniWord template
-/// derived from ZRR80-03223377-ENGLISH.docx / GP7-091089-English.pdf.
+/// derived from Samples/ECJ/ZRR80-03223377-ENGLISH.docx / GP7-091089-English.pdf.
 /// </summary>
 public sealed class EcjCertificate
 {

@@ -87,8 +87,8 @@ public static class EcjCodeTables
     private static TablesDoc Fallback() => new()
     {
         DefaultNote = "[TOYAMA] Export-scheduled notification.",
-        DefaultAuthorityLine = "Director-General of the District Transport Bureau, Ministry of Land, Infrastructure, Transport and Tourism, Japan",
-        DefaultTransportBranchDirector = "Director-General of the Transport Branch of the District Transport Bureau, Ministry of Land, Infrastructure, Transport and Tourism, Japan",
+        DefaultAuthorityLine = "Director-General of the District Transport Bureau or",
+        DefaultTransportBranchDirector = "Director-General of the Transport Branch of the District Transport Bureau,",
         TermPairs = new List<(string, string)> { ("普通", "Regular"), ("小型", "Small"), ("ガソリン", "Petrol") }
     };
 
